@@ -111,7 +111,12 @@ void process_actions_draw(command_list* commandList)
 {
 	auto& state = commandList->get_private_data<CmdData>();
 
+	//push CB if needed
 	vrem_cb_push(commandList, shader_stage::all_graphics);
+
+	//push textures if needed
+	vrem_copy_at_draw(commandList);
+	vrem_tex_push(commandList);
 
 
 #ifdef _DEBUG

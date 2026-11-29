@@ -62,6 +62,7 @@ extern bool addon_init;
 constexpr uint32_t SLOT_SIZE = (sizeof(ShaderInjectData) + 255) & ~255u;
 constexpr uint64_t BUFFER_SIZE = 2 * SLOT_SIZE;
 
+constexpr uint32_t MAX_PARAMS = 64;
 
 //name of ini file to save techniques status
 inline std::string technique_iniFileName = "techniques.ini";
@@ -352,6 +353,7 @@ struct __declspec(uuid("13A636BD-08E1-4A42-BFD4-E7102EE0E6E0"))
 	uint64_t current_handle = 0;
 	bool to_process_in_draw = false;
 	std::vector<Pipeline_Hash_and_Actions> current_hashes;
+	uint64_t slot_src[TEXCOUNT] = {};     // slot -> source handle copied by this command list
 
 	// mod settings CB : to be pushed before the draw
 	bool                          cb_active = false;
@@ -360,6 +362,13 @@ struct __declspec(uuid("13A636BD-08E1-4A42-BFD4-E7102EE0E6E0"))
 	uint32_t                      eye = 0;       // 0 = left, 1 = right
 	bool flag_texture_dump = false;
 	bool flag_cb_dump = false;
+
+	// textures copied for the mod shaders
+	bool                          copy_pending = false;   // the bound pipeline is the copy marker
+	bool                          tex_active = false;     // the bound pipeline consumes the copies
+	reshade::api::pipeline_layout tex_layout = {};
+	uint32_t                      tex_index = 0;
+
 };
 
 
@@ -424,6 +433,12 @@ struct resource_DS_copy {
 	reshade::api::resource texresource = {};
 	reshade::api::resource_view texresource_view = {};
 	reshade::api::resource_view texresource_view_stencil = {}; //for depth stencil resource
+	// DX12 copies
+	bool dx12_copy = false;          // created by texture_copy.cpp (others belong to the DS code)
+	uint64_t last_frame = 0;         // last frame where the copy was refreshed (garbage collection)
+	uint32_t width = 0;
+	uint32_t height = 0;
+	reshade::api::format fmt = reshade::api::format::unknown;
 };
 
 struct saved_RenderTargetView {
@@ -478,8 +493,11 @@ struct __declspec(uuid("6598CABA-191D-4E3C-8D3E-F61427F2BA51")) addon_shared
 	reshade::api::pipeline_layout saved_pipeline_layout_RV = {};
 	// reshade::api::descriptor_table_update update;
 
-	//resource for texture copy
+	// textures copied for the mod shaders (DX12) : key = handle of the SOURCE resource
+	// obsolete ??
 	std::unordered_map<uint64_t, resource_DS_copy> copied_textures = {};
+	// textures copied for the mod shaders (DX12) : key = handle of the SOURCE resource
+	std::unordered_map<uint64_t, resource_DS_copy> mod_textures = {};
 
 	// for constant buffer modification
 	float dest_CB_array[NUMBER_OF_MODIFIED_CB][MAX_CBSIZE];

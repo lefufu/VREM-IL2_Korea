@@ -128,6 +128,10 @@ extern "C" {
 		st.flag_cb_dump = false;             // reset : otherwise the previous pipeline's state would be kept
 		st.flag_texture_dump = false;             // reset : otherwise the previous pipeline's state would be kept
 
+		st.copy_pending = false;
+		st.tex_active = false;
+
+
 		// identify if the pipeline is to be processed
 		auto it = filtered_pipeline.find(pipe.handle);
 
@@ -148,6 +152,8 @@ extern "C" {
 		// mod settings CB, pushed in on_draw*()
 		vrem_cb_prepare(st, pipe, it->second);
 
+		// for texture injection, pushed in on_draw*()
+		vrem_tex_prepare(st, pipe, it->second);
 
 #if _DEBUG_CRASH 
 		reshade::log::message(reshade::log::level::info, "***** addon - vrem_on_bind_pipeline ended");

@@ -195,16 +195,16 @@ struct technique_trace {
 
 // Structure to hold shared variables
 
-// for constant buffer injected in shaders for mod settings
+// for constant buffer and textures injected in shaders for mod settings
 struct PersistentCBData {
     reshade::api::resource     buf = {};
-	uint8_t* ptr = nullptr;            // permanently mapped pointer to the buffer
+    uint8_t* ptr = nullptr;            // permanently mapped pointer to the buffer
     reshade::api::buffer_range range[2] = {};            // [0] left, [1] right
-    std::unordered_map<uint64_t, uint32_t> layout_param_index; // layout   -> index of CB param
+    std::unordered_map<uint64_t, uint32_t> layout_param_index; // layout   -> index of the CB param
+    std::unordered_map<uint64_t, uint32_t> layout_tex_index;   // layout   -> index of the SRV array param
     std::unordered_map<uint64_t, uint64_t> pipeline_layout;    // pipeline -> layout
     std::shared_mutex          mutex;
 };
-
 // shared variables between addon and launcher
 struct SharedState {
     reshade::api::device* device = {};

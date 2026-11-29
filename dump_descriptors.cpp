@@ -58,25 +58,80 @@ using namespace reshade::api;
 static TextureExporter        g_texture_exporter;
 static ConstantBufferExporter g_cb_exporter;
 
+
 //*******************************************************************************
-// to handle push_descriptor
-void track_root_descriptors(command_list* cmd, pipeline_layout layout, uint32_t param_index, const descriptor_table_update& update)
+// find the descriptor bound to a register by the descriptor tables or the root descriptors
+bool find_bound_descriptor(command_list* cmd, descriptor_type type, uint32_t reg, uint32_t space, tracked_descriptor& out)
 {
-	if (param_index >= ROOT_PARAM_MAX || update.count == 0 || update.descriptors == nullptr) return;
+	auto& st = cmd->get_private_data<CmdData>();
+	device* dev = cmd->get_device();
+	auto& vp = g_shared_state->VREM_pipelines;
 
-	auto& rd = cmd->get_private_data<CmdData>().root_desc[param_index];
-	rd.layout = layout;
-	rd.type = update.type;
-	rd.valid = false;
+	uint64_t layout_handle = 0;
+	{
+		auto& cbd = g_shared_state->VREM_cb;
+		std::shared_lock lk(cbd.mutex);
+		auto pl = cbd.pipeline_layout.find(st.pipeline.handle);
+		if (pl != cbd.pipeline_layout.end()) layout_handle = pl->second;
+	}
+	if (layout_handle == 0) layout_handle = st.layout.handle;
+	if (layout_handle == 0) return false;
 
-	if (update.type == descriptor_type::constant_buffer) {
-		rd.range = static_cast<const buffer_range*>(update.descriptors)[0];
-		rd.valid = rd.range.buffer.handle != 0;
+	std::vector<saved_layout_param> params;
+	{
+		std::shared_lock lk(vp.layouts_mutex);
+		auto it = vp.saved_layouts.find(layout_handle);
+		if (it == vp.saved_layouts.end()) return false;
+		params = it->second.params;
 	}
-	else if (update.type == descriptor_type::shader_resource_view) {
-		rd.view = static_cast<const resource_view*>(update.descriptors)[0];
-		rd.valid = rd.view.handle != 0;
+
+	// 1. descriptor tables
+	if (st.layout.handle == layout_handle) {
+		for (uint32_t p = 0; p < st.table_count && p < params.size(); ++p) {
+			const saved_layout_param& sp = params[p];
+			if (sp.type != pipeline_layout_param_type::descriptor_table &&
+				sp.type != pipeline_layout_param_type::descriptor_table_with_static_samplers) continue;
+			if (st.tables[p].handle == 0) continue;
+
+			uint32_t binding = 0;
+			for (const saved_descriptor_range& rg : sp.ranges) {
+				if (rg.type == type && rg.dx_register_space == space &&
+					reg >= rg.dx_register_index && reg < rg.dx_register_index + rg.count)
+				{
+					descriptor_heap heap = {};
+					uint32_t off = 0;
+					dev->get_descriptor_heap_offset(st.tables[p], binding + (reg - rg.dx_register_index), 0, &heap, &off);
+					if (heap.handle == 0) return false;
+
+					std::shared_lock lk(vp.heaps_mutex);
+					auto hit = vp.descriptor_heaps.find(heap.handle);
+					if (hit == vp.descriptor_heaps.end() || off >= hit->second.size() || !hit->second[off].valid)
+						return false;
+					out = hit->second[off];
+					return true;
+				}
+				binding += rg.count;
+			}
+		}
 	}
+
+	// 2. root descriptors pushed by the game
+	for (uint32_t p = 0; p < params.size() && p < ROOT_PARAM_MAX; ++p) {
+		const root_descriptor& rd = st.root_desc[p];
+		if (!rd.valid || rd.layout.handle != layout_handle || rd.type != type) continue;
+		if (params[p].type != pipeline_layout_param_type::push_descriptors) continue;
+
+		const descriptor_range& pd = params[p].push_descriptors;
+		if (pd.dx_register_index == reg && pd.dx_register_space == space) {
+			out = {};
+			out.type = rd.type;
+			out.view = rd.view;
+			out.range = rd.range;
+			out.valid = true;
+			return true;
+		}
+	}
+	return false;
 }
 
 

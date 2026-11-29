@@ -100,6 +100,7 @@ void vrem_destroy_cb_buffer(device* dev)
     cb.range[1] = {};
     // layouts and pipelines die with the device
     cb.layout_param_index.clear();
+    cb.layout_tex_index.clear();
     cb.pipeline_layout.clear();
 }
 

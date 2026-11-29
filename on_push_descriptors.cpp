@@ -167,34 +167,11 @@ extern "C" {
 			return;
 		}
 
-		//for CB dump
-#ifdef _DEBUG
+		//for CB dump & texture copy ?
+//#ifdef _DEBUG
 		track_root_descriptors(cmd_list, layout, param_index, update);
-#endif
+//#endif
 
-		// read CB to get original values for reflection control using cperframe CB
-		if ((a_shared.cb_inject_values.hazeReduction != 1.0 || a_shared.cb_inject_values.gCockpitIBL != 1.0) && a_shared.VREM_setting[SET_MISC])
-		{
-			if (update.type == descriptor_type::constant_buffer && update.binding == CPERFRAME_INDEX && update.count == 1 && stages == shader_stage::pixel)
-			{
-
-				bool error = read_constant_buffer(cmd_list, update, "CPerFrame", 0, a_shared.dest_CB_array[CPERFRAME_CB_NB], CPERFRAME_SIZE);
-				if (!error)
-				{
-
-					// copy original value for gAtmIntensity
-					a_shared.orig_values[CPERFRAME_CB_NB][GATMINTENSITY_SAVE] = a_shared.dest_CB_array[CPERFRAME_CB_NB][FOG_INDEX];
-
-					// copy original value for gCockpitIBL.xy
-					a_shared.orig_values[CPERFRAME_CB_NB][GCOCKPITIBL_X_SAVE] = a_shared.dest_CB_array[CPERFRAME_CB_NB][GCOCKPITIBL_INDEX_X];
-					a_shared.orig_values[CPERFRAME_CB_NB][GCOCKPITIBL_Y_SAVE] = a_shared.dest_CB_array[CPERFRAME_CB_NB][GCOCKPITIBL_INDEX_Y];
-
-
-					a_shared.CB_copied[CPERFRAME_CB_NB] = true;
-				}
-
-			}
-		}
 
 		// display_to_use = 0 => outer left, 1 = outer right, 2 = Inner left, 3 = inner right.
 		short int display_to_use = a_shared.count_display - 1;

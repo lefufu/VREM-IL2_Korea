@@ -111,6 +111,14 @@ extern void vrem_cb_prepare(CmdData& data, pipeline_layout layout, uint32_t acti
 extern void vrem_cb_push(command_list* cmd, shader_stage stage);
 extern void process_actions_draw(command_list* commandList);
 
+extern void track_root_descriptors(reshade::api::command_list* cmd, reshade::api::pipeline_layout layout,	uint32_t param_index, const reshade::api::descriptor_table_update& update);
+extern bool find_bound_descriptor(reshade::api::command_list* cmd, reshade::api::descriptor_type type,	uint32_t reg, uint32_t space, tracked_descriptor& out);
+extern void vrem_copy_at_draw(reshade::api::command_list* cmd);
+extern void vrem_tex_push(reshade::api::command_list* cmd);
+extern void vrem_texture_copy_frame(reshade::api::device* dev, reshade::api::command_queue* queue);
+extern void release_texture_copies(reshade::api::device* dev, reshade::api::command_queue* queue);
+extern void vrem_tex_prepare(CmdData& st, const pipeline& pipe, const FilteredPipelineData& data);
+
 #ifdef _DEBUG
 extern void dump_bound_descriptors(reshade::api::command_list* cmd);
 extern void flush_pending_exports(reshade::api::effect_runtime* runtime);

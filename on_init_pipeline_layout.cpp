@@ -125,51 +125,60 @@ void save_pipeline_layout_in_list(
 extern "C" {
 #endif
 
-	// *******************************************************************************************************
-	/// create_CB_layout()
-	///  create a CB layout for CB created or modified by VREM 
+    // *******************************************************************************************************
+    /// create_CB_layout()
+    ///  create a CB layout for CB created or modified by VREM 
 
 
-	//*******************************************************************************
-	VREM_EXPORT void vrem_on_init_pipeline_layout(device* dev, uint32_t paramCount, const pipeline_layout_param* params, pipeline_layout layout) {
+    //*******************************************************************************
+    VREM_EXPORT void vrem_on_init_pipeline_layout(device* dev, uint32_t paramCount, const pipeline_layout_param* params, pipeline_layout layout) {
 
 #if _DEBUG_LOGS
         //very verobse and also displayed in pipeline
-		//log_init_pipeline_layout(paramCount, params, layout);
+        //log_init_pipeline_layout(paramCount, params, layout);
 
 #endif
         if (layout.handle == 0 || paramCount == 0) return;
 
-        const pipeline_layout_param& last = params[paramCount - 1];
-        const bool ours = last.type == pipeline_layout_param_type::push_descriptors
-            && last.push_descriptors.type == descriptor_type::constant_buffer
-            && last.push_descriptors.dx_register_index == (uint32_t)CBINDEX
-            && last.push_descriptors.dx_register_space == (uint32_t)CBSPACE;
+        // only used in log at this stage of VREM
+        save_pipeline_layout_in_list(dev, paramCount, params, layout);
+
+        auto is_cb = [](const pipeline_layout_param& q) {
+            return q.type == pipeline_layout_param_type::push_descriptors
+                && q.push_descriptors.type == descriptor_type::constant_buffer
+                && q.push_descriptors.dx_register_index == (uint32_t)CBINDEX
+                && q.push_descriptors.dx_register_space == (uint32_t)CBSPACE; };
+        auto is_tex = [](const pipeline_layout_param& q) {
+            return q.type == pipeline_layout_param_type::push_descriptors
+                && q.push_descriptors.type == descriptor_type::shader_resource_view
+                && q.push_descriptors.dx_register_index == (uint32_t)RVINDEX
+                && q.push_descriptors.dx_register_space == (uint32_t)TEXSPACE; };
+
+        // a modified layout ends with [CB, SRV array]
+        const bool ours = paramCount >= 2 && is_cb(params[paramCount - 2]) && is_tex(params[paramCount - 1]);
 
         auto& cb = g_shared_state->VREM_cb;
         {
             std::unique_lock lock(cb.mutex);
-            if (ours)
-                cb.layout_param_index[layout.handle] = paramCount - 1;
-            else
-                cb.layout_param_index.erase(layout.handle);   // handle réutilisé : on supprime l'ancienne entrée
+            if (ours) {
+                cb.layout_param_index[layout.handle] = paramCount - 2;
+                cb.layout_tex_index[layout.handle] = paramCount - 1;
+            }
+            else {
+                // handle reused by a layout that is not ours : remove the old entries
+                cb.layout_param_index.erase(layout.handle);
+                cb.layout_tex_index.erase(layout.handle);
+            }
         }
 
 #if _DEBUG_LOGS
         if (ours) {
             std::stringstream s;
-            s << "addon - init_pipeline_layout : layout 0x" << std::hex << layout.handle
-                << std::dec << " param_index=" << (paramCount - 1) << "; ";
+            s << "addon - init_pipeline_layout : layout 0x" << std::hex << layout.handle << std::dec
+                << " cb_index=" << (paramCount - 2) << " tex_index=" << (paramCount - 1) << "; ";
             reshade::log::message(reshade::log::level::info, s.str().c_str());
         }
 #endif
-
-        // CHECK : only used in log at this stage of VREM
-        save_pipeline_layout_in_list(dev, paramCount, params, layout);
-
-	}
-#ifdef _DEBUG
+    }
 }
-#endif
-
 

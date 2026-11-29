@@ -254,6 +254,8 @@ extern "C" {
 			log_cleanup_texture();
 #endif
 			delete_texture_resources(g_shared_state->device);
+			release_texture_copies(g_shared_state->device,g_shared_state->runtime ? g_shared_state->runtime->get_command_queue() : nullptr);
+
 			a_shared.copied_textures.clear();
 			pure_technique_vector();
 

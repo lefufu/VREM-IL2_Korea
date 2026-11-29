@@ -47,6 +47,17 @@ static const int CBINDEX = 13;
 static const int CBSPACE = 99;
 static const int CPERFRAME_INDEX = 6;
 
+// textures copied for other shaders : slot i is read in t(RVINDEX + i), space TEXSPACE
+// (max number of copied textures one shader can read). Restart the game after any change.
+static const int TEXCOUNT = 2;
+static const int TEXSPACE = 99;
+
+// registers (t#) read by the marker shader : t(COPY_SRC_REGISTER[i]) is copied into slot i
+// (exactly TEXCOUNT values)
+static const int COPY_SRC_REGISTER[TEXCOUNT] = { 0, 1 };
+static const int COPY_SRC_SPACE = 0;
+
+
 // texture number to be injected in the shaders for depth/stencil
 static const int RVINDEX = 3;
 

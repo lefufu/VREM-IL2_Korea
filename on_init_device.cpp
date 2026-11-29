@@ -89,7 +89,8 @@ extern "C" {
 		release_pending_exports(dev);
 #endif
 
-
+		release_texture_copies(dev, g_shared_state->runtime ? g_shared_state->runtime->get_command_queue() : nullptr);
+		vrem_destroy_cb_buffer(dev);
 	}
 #ifdef _DEBUG
 }

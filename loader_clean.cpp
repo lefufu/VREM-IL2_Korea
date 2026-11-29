@@ -111,4 +111,5 @@ void delete_persistant_objects() {
 
     g_shared_state_l.VREM_cb.layout_param_index.clear();
     g_shared_state_l.VREM_cb.pipeline_layout.clear();
+    g_shared_state_l.VREM_cb.layout_tex_index.clear();
 }

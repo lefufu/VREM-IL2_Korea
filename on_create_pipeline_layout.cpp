@@ -96,12 +96,10 @@ extern "C" {
 		log_on_create_pipeline_layout();
 
 #endif
-        
-		constexpr uint32_t MAX_PARAMS = 64;
-		static thread_local pipeline_layout_param s_buf[MAX_PARAMS + 1];
+		static thread_local pipeline_layout_param s_buf[MAX_PARAMS + 2];
 
-		uint32_t cost = layout_cost(param_count, params);
-		if (param_count > MAX_PARAMS || cost + 2 > 64) {
+		const uint32_t cost = layout_cost(param_count, params);
+		if (param_count > MAX_PARAMS || cost + 4 > 64) {
 			std::stringstream s;
 			s << "!!! addon - create_pipeline_layout : SKIP n=" << param_count << " cost=" << cost << "; ";
 			reshade::log::message(reshade::log::level::info, s.str().c_str());
@@ -111,20 +109,31 @@ extern "C" {
 		for (uint32_t i = 0; i < param_count; ++i)
 			s_buf[i] = params[i];
 
-		pipeline_layout_param p = {};
-		p.type = pipeline_layout_param_type::push_descriptors;
-		p.push_descriptors.binding = 0;
-		p.push_descriptors.count = 1;
-		p.push_descriptors.type = descriptor_type::constant_buffer;
-		p.push_descriptors.visibility = shader_stage::all;
-		p.push_descriptors.dx_register_index = CBINDEX;
-		p.push_descriptors.dx_register_space = CBSPACE;
-		s_buf[param_count] = p;
+		// [n]   : constant buffer of the mod settings (root CBV)
+		pipeline_layout_param cb = {};
+		cb.type = pipeline_layout_param_type::push_descriptors;
+		cb.push_descriptors.binding = 0;
+		cb.push_descriptors.count = 1;
+		cb.push_descriptors.type = descriptor_type::constant_buffer;
+		cb.push_descriptors.visibility = shader_stage::all;
+		cb.push_descriptors.dx_register_index = CBINDEX;
+		cb.push_descriptors.dx_register_space = CBSPACE;
+		s_buf[param_count] = cb;
+
+		// [n+1] : copied textures (array of TEXCOUNT SRV, registers t(RVINDEX)... in space TEXSPACE)
+		pipeline_layout_param tex = {};
+		tex.type = pipeline_layout_param_type::push_descriptors;
+		tex.push_descriptors.binding = 0;
+		tex.push_descriptors.count = TEXCOUNT;
+		tex.push_descriptors.type = descriptor_type::shader_resource_view;
+		tex.push_descriptors.visibility = shader_stage::pixel;
+		tex.push_descriptors.dx_register_index = RVINDEX;
+		tex.push_descriptors.dx_register_space = TEXSPACE;
+		s_buf[param_count + 1] = tex;
 
 		params = s_buf;
-		param_count = param_count + 1;
+		param_count += 2;
 		return true;
-		
 	}
 #ifdef _DEBUG
 }

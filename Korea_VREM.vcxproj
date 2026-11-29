@@ -55,6 +55,7 @@
     <ClCompile Include="on_push_descriptors.cpp" />
     <ClCompile Include="save_pipelines.cpp" />
     <ClCompile Include="setup_filtered_pipelines.cpp" />
+    <ClCompile Include="DX12_texture.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="addon_functions.h" />
