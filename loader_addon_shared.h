@@ -76,7 +76,7 @@ static const std::set<pipeline_subobject_type> ALLOWED_SHADERS = {
 };
 
 //max number of objects in pipeline (to filter some case with invalid number
-#define MAX_PIPELINE_OBJECTS 14
+#define MAX_PIPELINE_OBJECTS 15
 
 
 // Structure to store all pipeline infos

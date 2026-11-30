@@ -112,6 +112,8 @@ static const int  GCOCKPITIBL_Y_SAVE = 1;
 static const int ROOT_PARAM_MAX = 32;
 static const int ROOT_CB_DUMP_SIZE = 4096;
 
+static constexpr uint32_t COPY_REQ_MAX = 8;
+
 //*****************************************************************************
 // for techniques
 #define MAXNAMECHAR 30
@@ -193,8 +195,8 @@ enum class Feature : uint32_t
 	Null = 0,
 	// Rotor : disable rotor when in cockpit view
 	Rotor = 1,
-	// Global : global effects, change color, sharpen, ... for cockpit or outside
-	Global = 2,
+	// GlobalPS : global effects, change color, sharpen, ... for cockpit or outside
+	GlobalPS = 2,
 	// Label : mask labels by cockpit frame
 	Label = 3,
 	// Get stencil : copy texture t4 from global illum shader
@@ -240,7 +242,7 @@ enum class Feature : uint32_t
 inline std::unordered_map<Feature, std::string> debug_feature_name = {
 	{Feature::Null, "Null"},
 	{Feature::Rotor, "Rotor"},
-	{Feature::Global, "Global"},
+	{Feature::GlobalPS, "GlobalPS"},
 	{Feature::Label, "Label"},
 	{Feature::GetStencil, "GetStencil"},
 	{Feature::IHADSS, "IHADSS"},
@@ -337,6 +339,13 @@ struct root_descriptor {
 	bool                          valid = false;
 };
 
+// one texture copy requested by a shader : t(src_reg, src_space) read by the shader -> slot
+struct tex_copy_def {
+	uint32_t src_reg;            // t# register of the SRV in the shader
+	uint32_t slot;               // destination slot (0..TEXCOUNT-1), read by the consumers in t(RVINDEX + slot)
+	uint32_t src_space = 0;      // register space of the SRV in the shader
+};
+
 
 struct __declspec(uuid("13A636BD-08E1-4A42-BFD4-E7102EE0E6E0"))
 	CmdData {
@@ -364,13 +373,15 @@ struct __declspec(uuid("13A636BD-08E1-4A42-BFD4-E7102EE0E6E0"))
 	bool flag_cb_dump = false;
 
 	// textures copied for the mod shaders
-	bool                          copy_pending = false;   // the bound pipeline is the copy marker
+	// bool                          copy_pending = false;   // the bound pipeline is the copy marker
 	bool                          tex_active = false;     // the bound pipeline consumes the copies
 	reshade::api::pipeline_layout tex_layout = {};
 	uint32_t                      tex_index = 0;
+	// texture copies requested by the bound pipeline (filled at bind, executed at draw)
+	uint32_t     copy_count = 0;
+	tex_copy_def copy_req[COPY_REQ_MAX];
 
 };
-
 
 
 // structure to contain actions to process shader/pipeline
@@ -382,7 +393,7 @@ struct Shader_Definition {
 	//reshade::api::pipeline substitute_pipeline; //cloned pipeline/shader with code changed
 	uint32_t hash;
 	std::vector<uint32_t> VREM_options;
-
+	std::vector<tex_copy_def> tex_copies;       // used only for action "copy_texture"
 
 	// Constructor
 
@@ -406,6 +417,12 @@ struct Shader_Definition {
 		wcsncpy_s(replace_filename, filename, MAXNAMECHAR);
 	}
 
+	// Constructor with a list of texture copies
+	Shader_Definition(uint32_t act, Feature feat, const wchar_t* filename, uint32_t count,
+		std::initializer_list<uint32_t> list, std::initializer_list<tex_copy_def> copies)
+		: action(act), feature(feat), draw_count(count), hash(0), VREM_options(list), tex_copies(copies) {
+		wcsncpy_s(replace_filename, filename, MAXNAMECHAR);
+	}
 };
 
 // a class to host all global variables shared between reshade on_* functions. 
@@ -624,9 +641,33 @@ inline  std::unordered_map<uint32_t, Shader_Definition> shader_by_hash =
 	//** DEFAULT **
 	// to filter out call for GUI and MFD
 	// use also to get RT in VR !
-	{ 0xbaf52bc8, Shader_Definition(action_log | action_replace | action_inject_settings | action_dump, Feature::GUI, L"hangar_test_PS.cso", 0, {SET_DEFAULT}) },
+	// { 0xbaf52bc8, Shader_Definition(action_log | action_replace | action_inject_settings | action_dump, Feature::GUI, L"hangar_test_PS.cso", 0, {SET_DEFAULT}) },
+	// test
+	//{ 0x8393f5c, Shader_Definition(action_log | action_dump, Feature::Testing , L"", 0, {SET_DEFAULT}) },
 	//{ 0xbaf52bc8, Shader_Definition(action_log | action_replace_bind, Feature::GUI, L"0xBAF52BC8.cso", 0, {SET_DEFAULT}) },
 	
+	//global PS, to use for setting eye and modifying output
+	{ 0x8393f5c, Shader_Definition(action_log | action_replace | action_injectText | action_inject_settings, Feature::GlobalPS , L"global_PS.cso", 0, {SET_DEFAULT}) },
+	//{ 0x8393f5c, Shader_Definition(action_log | action_replace , Feature::GlobalPS , L"0x08393F5C.cso", 0, {SET_DEFAULT}) },
+
+	//illum to get stencil
+	// copies what the shader reads in t17 into slot 0, and t19 into slot 1
+	// PS (not working with F51 test)
+	//{ 0xe4b03aeb, Shader_Definition(action_log | action_get_text | action_dump, Feature::GUI, L"", 0, {SET_DEFAULT}, { {17, 0}, {19, 1} }) },
+	// VS
+	{ 0x2f94c836, Shader_Definition(action_log | action_get_text | action_dump, Feature::GUI, L"", 0, {SET_DEFAULT}, { {17, 0}, {19, 1} }) },
+	
+
+	// test external
+	//{ 0x7828350d, Shader_Definition(action_log | action_dump, Feature::Testing , L"", 0, {SET_DEFAULT}) },
+
+	/*
+	// copies what the shader reads in t0 into slot 0, and t2 into slot 1
+	{ 0x........, Shader_Definition(action_log | action_replace | action_get_text, Feature::GUI, L"marker_PS.cso", 0, {SET_DEFAULT}, { {0, 0}, {2, 1} }) },
+
+	// another shader copying its t1 (space 0) into slot 0
+	{ 0x........, Shader_Definition(action_log | action_get_text, Feature::GUI, L"", 0,	{SET_DEFAULT}, { {1, 0} }) },
+	*/
 };
 
 //*****************************************************************************
@@ -648,7 +689,7 @@ inline std::unordered_map<std::string, int> settings_mapping = {
 static const std::unordered_map<std::string, float*> var_mapping = {
 	//to read settings
 	//misc
-	{"var_label",& a_shared.cb_inject_values.maskLabels },
+	{"var_testmask",& a_shared.cb_inject_values.testMask },
 
 	// to share variables from addon to technique 
 	{UNIF_TECH_DISPLAY, &a_shared.cb_inject_values.tech_display},

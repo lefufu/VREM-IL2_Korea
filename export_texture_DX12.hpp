@@ -113,8 +113,23 @@ private:
         }
 
         uint32_t row_pitch = format_row_pitch(desc.texture.format, desc.texture.width);
+        if (dev->get_api() == device_api::d3d12 &&
+            (desc.texture.format == format::d32_float_s8_uint || desc.texture.format == format::r32_g8_typeless))
+            row_pitch = desc.texture.width * 4;        
         if (dev->get_api() == device_api::d3d12)
-            row_pitch = (row_pitch + 255) & ~255u;           // D3D12_TEXTURE_DATA_PITCH_ALIGNMENT
+            row_pitch = (row_pitch + 255) & ~255u;
+
+        if (g_shared_state->debug_log && flag_capture)
+        {
+            std::ostringstream log;
+            log << "export_texture - copy " << to_string(desc.texture.format)
+                << " " << desc.texture.width << "x" << desc.texture.height
+                << " row_pitch=" << row_pitch
+                << " (format_row_pitch=" << format_row_pitch(desc.texture.format, desc.texture.width) << ")"
+                << " staging=" << uint64_t(row_pitch) * desc.texture.height << " bytes; ";
+            reshade::log::message(reshade::log::level::info, log.str().c_str());
+        }
+
 
         resource staging = {};
         const resource_desc buf_desc(uint64_t(row_pitch) * desc.texture.height, memory_heap::gpu_to_cpu, resource_usage::copy_dest);
@@ -163,6 +178,27 @@ public:
 
             const resource tex = dev->get_resource_from_view(srv);
             if (tex.handle == 0) { log_error_txt_handle_null(filepath.string()); continue; }
+
+            if (g_shared_state->debug_log && flag_capture)
+            {   // log slot / format
+                const resource_desc      rd = dev->get_resource_desc(tex);
+                const resource_view_desc vd = dev->get_resource_view_desc(srv);
+                std::ostringstream log;
+                log << "export_texture - PS 0x" << std::hex << ps_hash << std::dec
+                    << " slot t" << (update.binding + i)
+                    << " : " << to_string(rd.type);
+                if (rd.type == resource_type::texture_2d)
+                    log << " resource=" << to_string(rd.texture.format)
+                    << "(" << static_cast<uint32_t>(rd.texture.format) << ")"
+                    << " view=" << to_string(vd.format)
+                    << "(" << static_cast<uint32_t>(vd.format) << ")"
+                    << " view_type=" << to_string(vd.type)
+                    << " " << rd.texture.width << "x" << rd.texture.height
+                    << " mips=" << rd.texture.levels
+                    << " samples=" << rd.texture.samples;
+                log << "; ";
+                reshade::log::message(reshade::log::level::info, log.str().c_str());
+            }
 
             queue_texture_export(dev, cmd_list, tex, filepath.string());
         }

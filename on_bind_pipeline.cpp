@@ -128,7 +128,7 @@ extern "C" {
 		st.flag_cb_dump = false;             // reset : otherwise the previous pipeline's state would be kept
 		st.flag_texture_dump = false;             // reset : otherwise the previous pipeline's state would be kept
 
-		st.copy_pending = false;
+		st.copy_count = 0;
 		st.tex_active = false;
 
 

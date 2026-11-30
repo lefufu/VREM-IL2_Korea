@@ -297,9 +297,6 @@ extern "C" {
         flush_pending_exports(runtime);
 #endif
 
-		// temporary : to test the logic of uniform update when overlay is open
-        a_shared.cb_inject_values.testFlag = a_shared.VREM_setting[SET_DEBUG];
-
 		// release texture copies that are not refreshed anymore (test on frame between last usage)
         vrem_texture_copy_frame(runtime->get_device(), runtime->get_command_queue());
 

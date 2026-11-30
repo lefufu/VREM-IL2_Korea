@@ -61,6 +61,8 @@
 #include <vector>
 #include <filesystem>
 #include <cstring>
+#include <cmath>
+#include <algorithm>
 #include <utility>
 
 #include "stb_image_write.h"
@@ -491,6 +493,30 @@ static void unpack_bc7_block(const uint8_t src[16], uint8_t rgba[16][4])
 	}
 }
 
+// Decode a half float (IEEE 754 binary16) : 1 bit sign, 5 bits exponent, 10 bits mantissa
+static float unpack_f16(uint16_t bits)
+{
+	const uint32_t exponent = (bits >> 10) & 0x1F;
+	const uint32_t mantissa = bits & 0x3FF;
+	float result;
+	if (exponent == 0x1F) // Inf ou NaN
+		result = mantissa ? std::numeric_limits<float>::quiet_NaN() : std::numeric_limits<float>::infinity();
+	else if (exponent == 0)
+		result = std::ldexp(static_cast<float>(mantissa), -24); // dénormalisé
+	else
+		result = std::ldexp(static_cast<float>(mantissa | 0x400), static_cast<int>(exponent) - 25);
+	return (bits & 0x8000) ? -result : result;
+}
+
+// Half float to [0, 255] (values are clamped to [0, 1], NaN gives 0)
+static uint8_t f16_to_unorm8(uint16_t bits)
+{
+	const float value = unpack_f16(bits);
+	if (std::isnan(value))
+		return 0;
+	return static_cast<uint8_t>(std::clamp(value, 0.0f, 1.0f) * 255.0f + 0.5f);
+}
+
 // ************************************************************************************************************
 bool save_texture_image(const resource_desc &desc, const subresource_data &data, const std::string& filepath)
 {
@@ -867,6 +893,7 @@ bool save_texture_image(const resource_desc &desc, const subresource_data &data,
 		case format::r16_uint:
 		case format::r16_snorm:
 		case format::r16_sint:
+		case format::d16_unorm:
 			for (size_t y = 0; y < desc.texture.height; ++y, data_p += data.row_pitch)
 			{
 				for (size_t x = 0; x < desc.texture.width; ++x)
@@ -905,22 +932,26 @@ bool save_texture_image(const resource_desc &desc, const subresource_data &data,
 			break;
 
 			case format::r32_g8_typeless:
+			case format::d32_float_s8_uint:
+				// D3D12 : copying a depth-stencil texture to a buffer transfers ONE plane only.
+				// Plane 0 = depth as R32_FLOAT, so 4 bytes per texel (not 8), and no stencil in the buffer.
 				for (size_t y = 0; y < desc.texture.height; ++y, data_p += data.row_pitch)
 				{
 					for (size_t x = 0; x < desc.texture.width; ++x)
 					{
-						const uint8_t* const src = data_p + x * 8; // 32 bits R + 8 bits padding + 24 bits unused
+						const uint8_t* const src = data_p + x * 4;
 						uint8_t* const dst = rgba_pixel_data.data() + (y * desc.texture.width + x) * 4;
 
-						// Pour R32_FLOAT_X8_TYPELESS, le premier composant est un float
-						// On le convertit en uint8 en le clampant entre 0 et 1
-						const float r_float = *reinterpret_cast<const float*>(src);
-						//const float clamped = std::max(0.0f, std::min(1.0f, r_float));
-						const float clamped = std::clamp(r_float, 0.0f, 1.0f);
+						float depth;
+						std::memcpy(&depth, src, sizeof(depth));
+						depth = std::isfinite(depth) ? std::clamp(depth, 0.0f, 1.0f) : 0.0f;
 
-						dst[0] = static_cast<uint8_t>(clamped * 255.0f);
-						dst[1] = src[4]; // Le composant G8 est à l'offset 4
-						dst[2] = 0;
+						// Depth is usually reversed-Z (close to 0 almost everywhere) : compress the range to make it visible
+						const uint8_t v = static_cast<uint8_t>(std::pow(depth, 0.25f) * 255.0f + 0.5f);
+
+						dst[0] = v;
+						dst[1] = v;
+						dst[2] = v;
 						dst[3] = 255;
 					}
 				}
@@ -931,7 +962,6 @@ bool save_texture_image(const resource_desc &desc, const subresource_data &data,
 				case format::r16g16b16a16_uint:
 				case format::r16g16b16a16_snorm:
 				case format::r16g16b16a16_sint:
-				case format::r16g16b16a16_float:
 					for (size_t y = 0; y < desc.texture.height; ++y, data_p += data.row_pitch)
 					{
 						for (size_t x = 0; x < desc.texture.width; ++x)
@@ -966,6 +996,23 @@ bool save_texture_image(const resource_desc &desc, const subresource_data &data,
 							dst[1] = static_cast<uint8_t>(g8);
 							dst[2] = 0;
 							dst[3] = 255;
+						}
+					}
+					break;
+
+				case format::r16g16b16a16_float:
+					for (size_t y = 0; y < desc.texture.height; ++y, data_p += data.row_pitch)
+					{
+						for (size_t x = 0; x < desc.texture.width; ++x)
+						{
+							const uint16_t* const src = reinterpret_cast<const uint16_t*>(data_p + x * 8);
+							uint8_t* const dst = rgba_pixel_data.data() + (y * desc.texture.width + x) * 4;
+
+							// 4 half floats (RGBA) -> [0, 1] -> [0, 255]
+							dst[0] = f16_to_unorm8(src[0]);
+							dst[1] = f16_to_unorm8(src[1]);
+							dst[2] = f16_to_unorm8(src[2]);
+							dst[3] = f16_to_unorm8(src[3]);
 						}
 					}
 					break;

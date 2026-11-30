@@ -54,12 +54,12 @@ static const int TEXSPACE = 99;
 
 // registers (t#) read by the marker shader : t(COPY_SRC_REGISTER[i]) is copied into slot i
 // (exactly TEXCOUNT values)
-static const int COPY_SRC_REGISTER[TEXCOUNT] = { 0, 1 };
-static const int COPY_SRC_SPACE = 0;
+// static const int COPY_SRC_REGISTER[TEXCOUNT] = { 0, 1 };
+// static const int COPY_SRC_SPACE = 0;
 
 
 // texture number to be injected in the shaders for depth/stencil
-static const int RVINDEX = 3;
+static const int RVINDEX = 0;
 
 // size of ShaderInjectData
 static const int CBSIZE = 44;
@@ -74,7 +74,7 @@ static const int VRGUI_sizeY = 1050;
 
 // Must be 32bit aligned
 struct ShaderInjectData {
-	float testFlag; //0.x
+	float testMask; //0.x
 	float eye; //0.y
 	float testGlobal; //0.z
 	float disable_video_IHADSS; //0.w

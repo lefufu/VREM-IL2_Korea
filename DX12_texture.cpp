@@ -183,22 +183,27 @@ static void copy_source(command_list* cmd, uint32_t slot, resource src, resource
 void vrem_copy_at_draw(command_list* cmd)
 {
 	auto& st = cmd->get_private_data<CmdData>();
-	if (!st.copy_pending) return;
-	st.copy_pending = false;                           // once per bind
+	if (st.copy_count == 0) return;
+
+	const uint32_t count = st.copy_count;
+	st.copy_count = 0;                                 // once per bind
 
 	device* dev = cmd->get_device();
 
-	for (uint32_t slot = 0; slot < (uint32_t)TEXCOUNT; ++slot) {
+	for (uint32_t i = 0; i < count; ++i) {
+
+		const tex_copy_def req = st.copy_req[i];
 
 		tracked_descriptor t;
 		if (!find_bound_descriptor(cmd, descriptor_type::shader_resource_view,
-			COPY_SRC_REGISTER[slot], COPY_SRC_SPACE, t) || t.view.handle == 0)
+			req.src_reg, req.src_space, t) || t.view.handle == 0)
 		{
 			static bool logged[TEXCOUNT] = {};
-			if (!logged[slot]) {
-				logged[slot] = true;
+			if (!logged[req.slot]) {
+				logged[req.slot] = true;
 				std::stringstream s;
-				s << "addon - copy_texture : slot " << slot << " source t" << COPY_SRC_REGISTER[slot] << " not found; ";
+				s << "addon - copy_texture : slot " << req.slot << " source t" << req.src_reg
+					<< " space" << req.src_space << " not found; ";
 				reshade::log::message(reshade::log::level::info, s.str().c_str());
 			}
 			continue;
@@ -207,17 +212,17 @@ void vrem_copy_at_draw(command_list* cmd)
 		const resource src = dev->get_resource_from_view(t.view);
 		if (src.handle == 0) continue;
 
-		copy_source(cmd, slot, src, resource_usage::shader_resource);
+		copy_source(cmd, req.slot, src, resource_usage::shader_resource);
 
 		static int n = 0;
 		if (n++ < 10) {
 			std::stringstream s;
-			s << "addon - copy_texture : slot " << slot << " <- src res 0x" << std::hex << src.handle << "; ";
+			s << "addon - copy_texture : slot " << req.slot << " <- t" << req.src_reg
+				<< " src res 0x" << std::hex << src.handle << "; ";
 			reshade::log::message(reshade::log::level::info, s.str().c_str());
 		}
 	}
 }
-
 //*******************************************************************************
 // called from the draw events : give the copies of the current pass to the consumer shader
 void vrem_tex_push(command_list* cmd)
@@ -322,14 +327,20 @@ void release_texture_copies(device* dev, command_queue* queue)
 // copied textures : the marker shader copies at its draw, the consumer receives the copies at its draw
 void vrem_tex_prepare(CmdData& st, const pipeline& pipe, const FilteredPipelineData& data)
 {
-	bool copy = false, inject = false;
+	bool inject = false;
 	for (const auto& def : data.shader_definitions)
 	{
-		if (def.action & action_get_text)   copy = true;
 		if (def.action & action_injectText) inject = true;
-	}
 
-	if (copy) st.copy_pending = true;
+		if (def.action & action_get_text)
+		{
+			for (const tex_copy_def& c : def.tex_copies)
+			{
+				if (c.slot >= (uint32_t)TEXCOUNT || st.copy_count >= COPY_REQ_MAX) continue;
+				st.copy_req[st.copy_count++] = c;
+			}
+		}
+	}
 
 	if (!inject) return;
 

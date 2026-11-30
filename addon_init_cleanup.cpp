@@ -129,7 +129,9 @@ extern "C" {
         const std::filesystem::path dllPath = GetModuleFileNameW(nullptr, buf, ARRAYSIZE(buf)) ?
             buf : std::filesystem::path();
         const std::filesystem::path basePath = dllPath.parent_path();
-#if _DEBUG_LOGS      
+#if _DEBUG_LOGS
+		//define debug level here
+		// log level : 0 = no log, 1 = info, 2 = verbose
 		g_shared_state->debug_log = 1;
 #else
 		g_shared_state->debug_log = 0;
