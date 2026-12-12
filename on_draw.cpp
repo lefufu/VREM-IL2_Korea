@@ -200,7 +200,7 @@ extern "C" {
 		// log bound tables
 		reshade::api::device* dev = commandList->get_device();
 		//too verbose
-		// log_bound_tables(dev, st);
+		//log_bound_tables(dev, state);
 
 #endif		
 

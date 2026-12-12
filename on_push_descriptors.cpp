@@ -150,13 +150,9 @@ extern "C" {
 		reshade::log::message(reshade::log::level::info, "***** addon - vrem_on_push_descriptors started");
 #endif
 
-
-#ifdef _DEBUG
-		// for hunting and texture / CB dump
-		dump_text_cb(cmd_list, stages, layout, param_index, update);
-#endif
 		// to limit processing only when a tracking is setup 
 		auto& st = cmd_list->get_private_data<CmdData>();
+
 
 		// if ( !track_for_texture && !a_shared.render_technique && (((a_shared.cb_inject_values.hazeReduction == 1.0 && a_shared.cb_inject_values.gCockpitIBL == 1.0) && a_shared.VREM_setting[SET_MISC]) || !a_shared.VREM_setting[SET_MISC]) )
 		if (!st.flag_cb_dump && !st.flag_texture_dump)
@@ -167,12 +163,19 @@ extern "C" {
 			return;
 		}
 
+#ifdef _DEBUG
+		// for hunting and texture / CB dump
+		dump_text_cb(cmd_list, stages, layout, param_index, update);
+
+#endif
+
 		//for CB dump & texture copy ?
 //#ifdef _DEBUG
 		track_root_descriptors(cmd_list, layout, param_index, update);
 //#endif
 
-
+		/*
+		
 		// display_to_use = 0 => outer left, 1 = outer right, 2 = Inner left, 3 = inner right.
 		short int display_to_use = a_shared.count_display - 1;
 
@@ -190,6 +193,7 @@ extern "C" {
 		{
 			get_texture(cmd_list, stages, layout, param_index, update);
 		}
+		*/
 
 #if _DEBUG_CRASH 
 		reshade::log::message(reshade::log::level::info, "***** addon - vrem_on_push_descriptors ended");

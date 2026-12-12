@@ -934,7 +934,9 @@ void log_waiting_setting()
 
 void log_renderTarget_depth(uint32_t count, const resource_view* rtvs, resource_view dsv, command_list* cmd_list, uint64_t RTV_handle)
 {
-	if (g_shared_state->debug_log && flag_capture && ( a_shared.track_for_render_target || g_shared_state->shader_hunter))
+	
+	
+	if (g_shared_state->debug_log && (flag_capture || g_shared_state->shader_hunter))
 	{
 		std::stringstream s;
 
@@ -970,25 +972,32 @@ void log_renderTarget_depth(uint32_t count, const resource_view* rtvs, resource_
 					s.str("");
 					s.clear();
 				}
+
+				if (g_shared_state->shader_hunter) return;
+
+				//s << "    saved_RenderTargetViews[" << std::hex << RTV_handle << "].created, width = " << a_shared.saved_RenderTargetViews[RTV_handle].width <<", height = " << a_shared.saved_RenderTargetViews[RTV_handle].height << ";";
+				s << "    last_RTV_saved updated for handle " << std::hex << RTV_handle << ", width = " << std::dec << src_resource_desc.texture.width << ", height = " << src_resource_desc.texture.height << "; ";
+				extern saved_RenderTargetView last_RTV_saved;
+				reshade::log::message(reshade::log::level::info, s.str().c_str());
 			}
 		}
-		
-		if (g_shared_state->shader_hunter) return;
-
-		//s << "    saved_RenderTargetViews[" << std::hex << RTV_handle << "].created, width = " << a_shared.saved_RenderTargetViews[RTV_handle].width <<", height = " << a_shared.saved_RenderTargetViews[RTV_handle].height << ";";
-		s << "    last_RTV_saved updated for handle " << std::hex << last_RTV_saved.RV.handle << ", width = " << std::dec << last_RTV_saved.width << ", height = " << last_RTV_saved.height << "; ";
-		extern saved_RenderTargetView last_RTV_saved;
-		reshade::log::message(reshade::log::level::info, s.str().c_str());
-
 	}
 }
 
-void log_effect_requested()
+void log_effect_requested(CmdData &state)
 {
-	if (g_shared_state->debug_log && flag_capture)
+	
+	if (g_shared_state->debug_log && flag_capture && state.authorizeRT_in_next_draw)
 	{
 		std::stringstream s;
-		s << "addon - on_bind_pipeline(): set flag for engaging rendering request at next draw, ";
+		s << "addon - on_bind_pipeline(): set flag for requesting rendering at next draw, ";
+		reshade::log::message(reshade::log::level::info, s.str().c_str());
+	}
+
+	if (g_shared_state->debug_log && flag_capture && state.injectRT_in_next_bindRT)
+	{
+		std::stringstream s;
+		s << "addon - on_draw(): set flag for requesting effect call at next bind_render_target, ";
 		reshade::log::message(reshade::log::level::info, s.str().c_str());
 	}
 }
@@ -1544,7 +1553,7 @@ void log_bind_descriptor_tables(command_list* cmd_list, shader_stage stages, pip
 void log_update_descriptor_tables(device* device, uint32_t count, const descriptor_table_update* updates)
 {
 	// if (g_shared_state->debug_log && flag_capture)
-	if (g_shared_state->debug_log)
+	if (g_shared_state->debug_log && g_shared_state->shader_hunter)
 	{
 		std::stringstream s;
 		s << "utils::descriptor::OnUpdateDescriptorTables(Getting heap: "
@@ -1558,7 +1567,7 @@ void log_update_descriptor_tables(device* device, uint32_t count, const descript
 void log_copy_descriptor_tables(device* device, uint32_t count, const descriptor_table_copy* copies)
 
 {
-	if (g_shared_state->debug_log && flag_capture)
+	if (g_shared_state->debug_log && flag_capture && g_shared_state->shader_hunter)
 	//if (g_shared_state->debug_log )
 	{
 		std::stringstream s;
@@ -1776,5 +1785,15 @@ void log_error_cb_prepare(uint64_t handle)
 		std::stringstream s;
 		s << "addon - on_bind_pipeline : pipeline " << std::hex << handle << " without CB layer;";
 		reshade::log::message(reshade::log::level::error, s.str().c_str());
+	}
+}
+
+void log_track_for_RT(std::string message)
+{
+	if (g_shared_state->debug_log && flag_capture)
+	{
+		std::stringstream s;
+		s << "addon - process_action_bind : engaging tracking for render target : "<< message << ";";
+		reshade::log::message(reshade::log::level::info, s.str().c_str());
 	}
 }

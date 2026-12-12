@@ -101,7 +101,7 @@ extern void pure_technique_vector();
 extern void read_textures(reshade::api::device* device);
 extern void delete_loaded_textures(reshade::api::device* device);
 extern void release_solid_replacement(reshade::api::device* device);
-extern bool process_action_bind(CmdData cmddata, FilteredPipelineData pipe_data, command_list* commandList, pipeline_stage stages, pipeline pipelineHandle);
+extern bool process_action_bind(CmdData &cmddata, FilteredPipelineData pipe_data, command_list* commandList, pipeline_stage stages, pipeline pipelineHandle);
 //extern void flush_settings();
 // extern void write_settings(const ShaderInjectData& src);
 extern void vrem_ensure_cb_buffer(device* dev);
@@ -118,6 +118,8 @@ extern void vrem_tex_push(reshade::api::command_list* cmd);
 extern void vrem_texture_copy_frame(reshade::api::device* dev, reshade::api::command_queue* queue);
 extern void release_texture_copies(reshade::api::device* dev, reshade::api::command_queue* queue);
 extern void vrem_tex_prepare(CmdData& st, const pipeline& pipe, const FilteredPipelineData& data);
+extern const resource_DS_copy* find_slot_copy(const CmdData& st, uint32_t slot);
+extern void vrem_tex_bind_technique(command_list* cmd);
 
 #ifdef _DEBUG
 extern void dump_bound_descriptors(reshade::api::command_list* cmd);

@@ -259,7 +259,7 @@ void enumerateTechniques(effect_runtime* runtime)
                 //technique_status = rt->get_technique_state(technique);
 
                 // add technique in vector if active
-                //if (technique_status)
+                if (technique_status)
                 {
 
                     //check if shader is containing a VREM texture (¨DEPTH' or 'STENCIL') or other options in GUI that need stencil
@@ -313,7 +313,6 @@ void enumerateTechniques(effect_runtime* runtime)
     }
 }
 
-
 // *******************************************************************************************************
 /// <summary>
 /// Render effect 
@@ -322,96 +321,52 @@ void render_technique(short int display_to_use, command_list* cmd_list) {
 
     // do not engage effect if render target view is not identified and either in 2D or in VR with enough time to get texture
 //if (flag_capture)
-{ 
-    
-    if (last_RTV_saved.copied && !a_shared.cb_inject_values.mapMode  && ((a_shared.wait_for_technique > FRAME_BEFORE_TECHNIQUE && a_shared.cb_inject_values.max_display > 0) || a_shared.cb_inject_values.max_display == 0))
-    {      
-        //texture needed defined if at least 1 shader is using DEPTH or STENCIL, computed when reading technique list
-        if (a_shared.texture_needed)
-        {
-            
-            // export DEPTH and STENCIL once for all effects (must be done in 2D too !!)
 
-            // no MSAA
-            if (a_shared.cb_inject_values.AAMode == 1.0)
-            {
-                // update DEPTH texture
-                if (a_shared.copied_textures[current_DepthStencil_handle].texresource_view.handle != 0)
-                    g_shared_state->runtime->update_texture_bindings("DEPTH", a_shared.copied_textures[current_DepthStencil_handle].texresource_view, a_shared.copied_textures[current_DepthStencil_handle].texresource_view);
-                // update STENCIL texture
-                if (a_shared.copied_textures[current_DepthStencil_handle].texresource_view_stencil.handle != 0)
-                    g_shared_state->runtime->update_texture_bindings("STENCIL", a_shared.copied_textures[current_DepthStencil_handle].texresource_view_stencil, a_shared.copied_textures[current_DepthStencil_handle].texresource_view_stencil);
-            }
-            // MSAA 2x ou 4x
-            else if (a_shared.cb_inject_values.AAMode == 2.0 || a_shared.cb_inject_values.AAMode == 4.0)
-            {
-                // update DEPTH texture
-                if (a_shared.copied_textures[current_DepthStencil_handle].texresource_view.handle != 0)
-                    g_shared_state->runtime->update_texture_bindings("DEPTH_MSAA", a_shared.copied_textures[current_DepthStencil_handle].texresource_view, a_shared.copied_textures[current_DepthStencil_handle].texresource_view);
-                // update STENCIL texture
-                if (a_shared.copied_textures[current_DepthStencil_handle].texresource_view_stencil.handle != 0)
-                    g_shared_state->runtime->update_texture_bindings("STENCIL_MSAA", a_shared.copied_textures[current_DepthStencil_handle].texresource_view_stencil, a_shared.copied_textures[current_DepthStencil_handle].texresource_view_stencil);
-            }
-           
-#if _DEBUG_LOGS
-            log_export_texture(display_to_use);
-
-#endif
-        }
-
+    auto& st = cmd_list->get_private_data<CmdData>();
+    //if (last_RTV_saved.copied && !a_shared.cb_inject_values.mapMode  && ((a_shared.wait_for_technique > FRAME_BEFORE_TECHNIQUE && a_shared.cb_inject_values.max_display > 0) || a_shared.cb_inject_values.max_display == 0))
+    if (st.last_RTV_saved.copied )
+    {
+        
+        // update preprocessor variables for technique rendering
+        int check = 0;
         /*
-        //export preprocessor variables (once) 
-        if (display_to_use <= 1 && !g_shared_state->preprocessor_exported)
-        {
-            int check = 0;
-            
-            check += default_preprocessor(g_shared_state->runtime, "BUFFER_WIDTH", last_RTV_saved.width, true, display_to_use);
-            check += default_preprocessor(g_shared_state->runtime, "BUFFER_HEIGHT", last_RTV_saved.height, true, display_to_use);
-            check += default_preprocessor(g_shared_state->runtime, "BUFFER_RCP_WIDTH", 1.0 / last_RTV_saved.width, true, display_to_use);
-            check += default_preprocessor(g_shared_state->runtime, "BUFFER_RCP_HEIGHT", 1.0 / last_RTV_saved.height, true, display_to_use);
-            g_shared_state->preprocessor_exported = true;
-            
-            
-#if _DEBUG_LOGS
-            log_inject_preprocessor();
-#endif
-        }
+        check += default_preprocessor(g_shared_state->runtime, "BUFFER_WIDTH", st.last_RTV_saved.width, true, display_to_use);
+        check += default_preprocessor(g_shared_state->runtime, "BUFFER_HEIGHT", st.last_RTV_saved.height, true, display_to_use);
+        check += default_preprocessor(g_shared_state->runtime, "BUFFER_RCP_WIDTH", 1.0 / st.last_RTV_saved.width, true, display_to_use);
+		check += default_preprocessor(g_shared_state->runtime, "BUFFER_RCP_HEIGHT", 1.0 / st.last_RTV_saved.height, true, display_to_use);
         */
-
-
-        // render all activated techniques if not 2D mirror or in 2D (reshade is already rendering the effect) 
-        // if (!g_shared_state->no_double)
-        {
-
-            a_shared.cb_inject_values.tech_display = 1;
+        {      
             
-            // render all activated techniques if not 2D mirror or in 2D (reshade is already rendering the effect) 
+			//texture needed defined by auditing active techniques in enumerateTechniques()
+            // mapping slot / texture name in TEX_SLOT_BINDINGS
+            if (a_shared.texture_needed)
+            {
             
-            for (int i = 0; i < g_shared_state->technique_vector.size(); ++i)
+                vrem_tex_bind_technique(cmd_list);
+           
+    #if _DEBUG_LOGS
+                log_export_texture(display_to_use);
+
+    #endif
+            }
+            
+            // render all activated techniques 
             {
 
-                bool render_tech = false;
+                a_shared.cb_inject_values.tech_display = 1;
+				bool render_effect = false;
 
-                //VREM techniques, only technique status is relevant as reshade native rendering is disabled in technique
-                if (g_shared_state->technique_vector[i].is_VREM)
+                for (int i = 0; i < g_shared_state->technique_vector.size(); ++i)
                 {
-                    if (g_shared_state->technique_vector[i].reshade_technique_status) render_tech = true;
-                }
-                else
-                {
-                    //need to avoid double rendering of technique
-                    //2D case
-                    if (!a_shared.cb_inject_values.VRMode && g_shared_state->technique_vector[i].VR_technique_status && (!g_shared_state->no_double || (g_shared_state->no_double && !g_shared_state->technique_vector[i].reshade_technique_status)))
-                        render_tech = true;
-                    // VR case
-                    if (a_shared.cb_inject_values.VRMode && g_shared_state->technique_vector[i].reshade_technique_status)
-                        //if ( g_shared_state->technique_vector[i].VR_technique_status)
-                        render_tech = true;
-                }
-                    if(render_tech)
-					//if (g_shared_state->technique_vector[i].reshade_technique_status)
+
+                    bool render_tech = false;
+                    
+                    //workaround for dev
+                    render_tech = true;
+                    
+                    //if(render_tech)
+					if (g_shared_state->technique_vector[i].reshade_technique_status)
                     {
-                        
                         //update uniform to define VREM technique rendering
                         effect_uniform_variable unif_tech_display = {};
                         
@@ -436,17 +391,41 @@ void render_technique(short int display_to_use, command_list* cmd_list) {
                     
                         }
 
-                        g_shared_state->runtime->render_technique(g_shared_state->technique_vector[i].technique, cmd_list, last_RTV_saved.RV, last_RTV_saved.RV);
-    #if _DEBUG_LOGS
-                        log_effect(g_shared_state->technique_vector[i], cmd_list, last_RTV_saved.RV);
-    #endif
+                        
+                        if (a_shared.cb_inject_values.max_display == 2)
+                        {
+							// 2 display : VR mode => each tehcnique to be rendered twice, once for each eye
+                            g_shared_state->runtime->render_technique(g_shared_state->technique_vector[i].technique, cmd_list, st.last_RTV_saved.RV, st.last_RTV_saved.RV);
+                            render_effect = false;
+                        }
+                        else
+                        {
+                            //1D display : all techniques rendered with render_effects
+                            render_effect = true;
+
+                        }
+#if _DEBUG_LOGS
+                        log_effect(g_shared_state->technique_vector[i], cmd_list, st.last_RTV_saved.RV);
+#endif
+                        //g_shared_state->runtime->render_technique(g_shared_state->technique_vector[i].technique, cmd_list, st.last_RTV_saved.RV, st.last_RTV_saved.RV);
+                        //g_shared_state->runtime->render_effects( cmd_list, st.last_RTV_saved.RV, st.last_RTV_saved.RV);
+
 						//reset uniform UNIF_TECH_DISPLAY
                         if (unif_tech_display.handle != 0) 
                             g_shared_state->runtime->set_uniform_value_float(unif_tech_display, 0);
-
                     }
                 }
+
+
+                if (render_effect)
+                {
+                    //1D display : all techniques rendered with render_effects
+                    g_shared_state->runtime->render_effects(cmd_list, st.last_RTV_saved.RV, st.last_RTV_saved.RV);
+                }
+
+            }
+
         }
     }
 }
-}
+

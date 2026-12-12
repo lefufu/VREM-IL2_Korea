@@ -61,6 +61,45 @@ static std::atomic<uint64_t> g_last_src[TEXCOUNT];    // fallback : last source 
 static resource      g_dummy = {};
 static resource_view g_dummy_view = {};               // bound in the slots without copy
 
+
+// *******************************************************************************************************
+/// inject texture for techniques
+void vrem_tex_bind_technique(command_list* cmd)
+{
+	effect_runtime* runtime = g_shared_state->runtime;
+	if (runtime == nullptr) return;
+	const auto& st = cmd->get_private_data<CmdData>();
+
+	resource_view views[TEXCOUNT] = {};
+	{
+		std::shared_lock lock(g_tex_mutex);
+		for (uint32_t slot = 0; slot < (uint32_t)TEXCOUNT; ++slot)
+			if (const resource_DS_copy* c = find_slot_copy(st, slot))
+				views[slot] = c->texresource_view;
+	}
+
+	for (uint32_t slot = 0; slot < (uint32_t)TEXCOUNT; ++slot) {
+		const char* name = TEX_SLOT_BINDINGS[slot].semantic;
+		// if (name == nullptr || views[slot].handle == 0 || views[slot].handle == g_bound_view[slot]) continue;
+		if (name == nullptr || views[slot].handle == 0) continue;
+		runtime->update_texture_bindings(name, views[slot], views[slot]);
+		//g_bound_view[slot] = views[slot].handle;
+	}
+}
+
+//*******************************************************************************
+// find texture info for a slot
+const resource_DS_copy* find_slot_copy(const CmdData& st, uint32_t slot)
+{
+	uint64_t src = st.slot_src[slot];                 // source copied in this command list
+	if (src == 0) src = g_last_src[slot].load();      // otherwise the last one copied for this slot
+	if (src == 0) return nullptr;
+
+	auto it = a_shared.mod_textures.find(src);
+	return (it != a_shared.mod_textures.end() && it->second.copied) ? &it->second : nullptr;
+}
+
+
 //*******************************************************************************
 // root descriptors (SetGraphicsRoot*View) pushed by the game : keep the last one of each root parameter.
 // Call it from the push_descriptors event handler, before any return.
@@ -178,6 +217,51 @@ static void copy_source(command_list* cmd, uint32_t slot, resource src, resource
 }
 
 //*******************************************************************************
+// layout of the pipeline being drawn (same rule as find_bound_descriptor)
+static uint64_t current_layout_handle(CmdData& st)
+{
+	uint64_t layout_handle = 0;
+	{
+		auto& cbd = g_shared_state->VREM_cb;
+		std::shared_lock lk(cbd.mutex);
+		auto pl = cbd.pipeline_layout.find(st.pipeline.handle);
+		if (pl != cbd.pipeline_layout.end()) layout_handle = pl->second;
+	}
+	return layout_handle ? layout_handle : st.layout.handle;
+}
+
+//*******************************************************************************
+// SRV registers (space, reg) declared by the layout, sorted. Our own SRV array (TEXSPACE) is excluded.
+static bool layout_srv_list(uint64_t layout_handle, std::vector<std::pair<uint32_t, uint32_t>>& out)
+{
+	auto& vp = g_shared_state->VREM_pipelines;
+	std::shared_lock lk(vp.layouts_mutex);
+	auto it = vp.saved_layouts.find(layout_handle);
+	if (it == vp.saved_layouts.end()) return false;
+
+	for (const saved_layout_param& sp : it->second.params) {
+		if (sp.type == pipeline_layout_param_type::descriptor_table ||
+			sp.type == pipeline_layout_param_type::descriptor_table_with_static_samplers) {
+			for (const saved_descriptor_range& rg : sp.ranges) {
+				if (rg.type != descriptor_type::shader_resource_view) continue;
+				if (rg.count > 64 || rg.dx_register_space == (uint32_t)TEXSPACE) continue;   // unbounded array / ours
+				for (uint32_t k = 0; k < rg.count; ++k)
+					out.emplace_back(rg.dx_register_space, rg.dx_register_index + k);
+			}
+		}
+		else if (sp.type == pipeline_layout_param_type::push_descriptors &&
+			sp.push_descriptors.type == descriptor_type::shader_resource_view &&
+			sp.push_descriptors.dx_register_space != (uint32_t)TEXSPACE) {
+			out.emplace_back(sp.push_descriptors.dx_register_space, sp.push_descriptors.dx_register_index);
+		}
+	}
+	std::sort(out.begin(), out.end());
+	out.erase(std::unique(out.begin(), out.end()), out.end());
+	return true;
+}
+
+
+//*******************************************************************************
 // called from the draw events : copy the textures bound by the marker shader, one per slot.
 // In VR the bound texture differs for each eye : each pass copies its own source.
 void vrem_copy_at_draw(command_list* cmd)
@@ -190,20 +274,35 @@ void vrem_copy_at_draw(command_list* cmd)
 
 	device* dev = cmd->get_device();
 
+	// SRV of the layout of the pipeline being drawn
+	std::vector<std::pair<uint32_t, uint32_t>> srv;    // (space, register)
+	layout_srv_list(current_layout_handle(st), srv);
+	const int32_t n = (int32_t)srv.size();
+
+	uint32_t applied = 0;
+
 	for (uint32_t i = 0; i < count; ++i) {
 
 		const tex_copy_def req = st.copy_req[i];
 
+		if (req.srv_count != 0 && req.srv_count != (uint32_t)n) continue;   // rule of another variant
+
+		const int32_t idx = req.src_index >= 0 ? req.src_index : n + req.src_index;
+		if (idx < 0 || idx >= n) continue;                                   // out of the list : not applicable
+
+		const uint32_t space = srv[idx].first;
+		const uint32_t reg = srv[idx].second;
+		++applied;
+
 		tracked_descriptor t;
-		if (!find_bound_descriptor(cmd, descriptor_type::shader_resource_view,
-			req.src_reg, req.src_space, t) || t.view.handle == 0)
+		if (!find_bound_descriptor(cmd, descriptor_type::shader_resource_view, reg, space, t) || t.view.handle == 0)
 		{
 			static bool logged[TEXCOUNT] = {};
 			if (!logged[req.slot]) {
 				logged[req.slot] = true;
 				std::stringstream s;
-				s << "addon - copy_texture : slot " << req.slot << " source t" << req.src_reg
-					<< " space" << req.src_space << " not found; ";
+				s << "addon - copy_texture : slot " << req.slot << " index " << req.src_index
+					<< " -> t" << reg << " space" << space << " not bound; ";
 				reshade::log::message(reshade::log::level::info, s.str().c_str());
 			}
 			continue;
@@ -214,11 +313,20 @@ void vrem_copy_at_draw(command_list* cmd)
 
 		copy_source(cmd, req.slot, src, resource_usage::shader_resource);
 
-		static int n = 0;
-		if (n++ < 10) {
+		static int n2 = 0;
+		if (n2++ < 10) {
 			std::stringstream s;
-			s << "addon - copy_texture : slot " << req.slot << " <- t" << req.src_reg
-				<< " src res 0x" << std::hex << src.handle << "; ";
+			s << "addon - copy_texture : slot " << req.slot << " <- index " << req.src_index
+				<< " (t" << reg << ", layout SRV count=" << n << ") src res 0x" << std::hex << src.handle << "; ";
+			reshade::log::message(reshade::log::level::info, s.str().c_str());
+		}
+	}
+
+	if (applied == 0) {
+		static int n3 = 0;
+		if (n3++ < 5) {
+			std::stringstream s;
+			s << "addon - copy_texture : no rule matches this pipeline (layout SRV count=" << n << "); ";
 			reshade::log::message(reshade::log::level::info, s.str().c_str());
 		}
 	}
@@ -237,7 +345,7 @@ void vrem_tex_push(command_list* cmd)
 	{
 		std::shared_lock lock(g_tex_mutex);
 		for (uint32_t slot = 0; slot < (uint32_t)TEXCOUNT; ++slot) {
-
+			/*
 			uint64_t src = st.slot_src[slot];                 // source copied in this command list
 			if (src == 0) src = g_last_src[slot].load();      // otherwise the last one copied for this slot
 			if (src == 0) continue;
@@ -247,6 +355,12 @@ void vrem_tex_push(command_list* cmd)
 				views[slot] = it->second.texresource_view;
 				any = true;
 			}
+			*/
+			if (const resource_DS_copy* copy = find_slot_copy(st, slot)) {
+				views[slot] = copy->texresource_view;
+				any = true;
+			}
+
 		}
 	}
 	if (!any) return;

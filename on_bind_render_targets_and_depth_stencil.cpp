@@ -72,41 +72,72 @@ extern "C" {
 		}
 
 #endif
+		auto& st = cmd_list->get_private_data<CmdData>();
+
+		// ************************************************************************************************
 		// copy render target if tracking	
 		// 
 		// 
 		// if (a_shared.track_for_render_target && a_shared.count_display > -1 && !a_shared.cb_inject_values.mapMode && count > 0 && (a_shared.VREM_setting[SET_TECHNIQUE]))
 		//if (a_shared.track_for_render_target && a_shared.count_display > -1 && count > 0 && ( (a_shared.VREM_setting[SET_TECHNIQUE] && g_shared_state->technique_enabled) || (a_shared.VREM_setting[SET_MISC] && a_shared.cb_inject_values.maskLabels)))
-		if (a_shared.track_for_render_target && a_shared.count_display > -1 && count > 0)
+		// if (a_shared.track_for_render_target && a_shared.count_display > -1 && count > 0)
+
+
+		if (st.track_RT)
 		{
-					
 			//hanlde cases with rendere target null
 			if (rtvs[0].handle != 0)
-			//if (rtvs[0].handle != 0 && dsv != 0)
+				//if (rtvs[0].handle != 0 && dsv != 0)
 			{
-
 				saved_RenderTargetView RTView;
 				// only first render target view to get
 				device* dev = cmd_list->get_device();
 				resource scr_resource = dev->get_resource_from_view(rtvs[0]);
-				resource_desc src_resource_desc = dev->get_resource_desc(scr_resource);
 
-				// get information of render target
-				last_RTV_saved.copied = true;
-				last_RTV_saved.RV = rtvs[0];
-				last_RTV_saved.width = src_resource_desc.texture.width;
-				last_RTV_saved.height = src_resource_desc.texture.height;
-				a_shared.cb_inject_values.renderTX = src_resource_desc.texture.width;
-				a_shared.cb_inject_values.renderTY = src_resource_desc.texture.height;
+				if (scr_resource.handle != 0)
+				{
+					resource_desc src_resource_desc = dev->get_resource_desc(scr_resource);
+
+					// get information of render target
+					/*last_RTV_saved.copied = true;
+					last_RTV_saved.RV = rtvs[0];
+					last_RTV_saved.width = src_resource_desc.texture.width;
+					last_RTV_saved.height = src_resource_desc.texture.height;
+					*/
+					st.last_RTV_saved.copied = true;
+					st.last_RTV_saved.RV = rtvs[0];
+					st.last_RTV_saved.width = src_resource_desc.texture.width;
+					st.last_RTV_saved.height = src_resource_desc.texture.height;
+					a_shared.cb_inject_values.renderTX = src_resource_desc.texture.width;
+					a_shared.cb_inject_values.renderTY = src_resource_desc.texture.height;
 
 #if _DEBUG_LOGS  			
-				log_renderTarget_depth(count, rtvs, dsv, cmd_list, current_RTV_handle);
+					log_renderTarget_depth(count, rtvs, dsv, cmd_list, current_RTV_handle);
 #endif			
+				}
+				else
+				{
+					log_empy_render_target();
+				}
 			}
 			else
 				log_empy_render_target();
+
+
 		}
 
+		// ************************************************************************************************
+		// engage technique rendering if requested
+
+		if (st.injectRT_in_next_bindRT)
+		{
+			st.injectRT_in_next_bindRT = false;
+			render_technique(a_shared.count_display, cmd_list);
+
+		}
+
+
+		// ************************************************************************************************
 		// log for shader hunting
 		if (g_shared_state->shader_hunter)
 		{

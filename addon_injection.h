@@ -77,8 +77,8 @@ struct ShaderInjectData {
 	float testMask; //0.x
 	float eye; //0.y
 	float testGlobal; //0.z
-	float disable_video_IHADSS; //0.w
-	float count_display; //1.x
+	float minMask; //0.w
+	float maxMask; //1.x
 	float mapMode; //1.y
 	float VRMode; //1.z
 	float maskLabels; //1.w

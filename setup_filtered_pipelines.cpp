@@ -238,10 +238,7 @@ bool setup_filtered_pipelines(reshade::api::device* device, reshade::api::effect
 					else
 					{
 						clone_failed = true;
-						std::stringstream s;
-						s << "addon - setup_filtered_pipelines: clone failed for pipeline 0x"
-							<< std::hex << p.pipeline.handle << ", pipeline not registered";
-						reshade::log::message(reshade::log::level::error, s.str().c_str());
+						log_pipeline_clone_error(p.pipeline.handle);
 					}
 				}
 

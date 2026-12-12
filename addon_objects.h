@@ -64,6 +64,8 @@ constexpr uint64_t BUFFER_SIZE = 2 * SLOT_SIZE;
 
 constexpr uint32_t MAX_PARAMS = 64;
 
+#define MAXNAMECHAR 30
+
 //name of ini file to save techniques status
 inline std::string technique_iniFileName = "techniques.ini";
 
@@ -114,18 +116,6 @@ static const int ROOT_CB_DUMP_SIZE = 4096;
 
 static constexpr uint32_t COPY_REQ_MAX = 8;
 
-//*****************************************************************************
-// for techniques
-#define MAXNAMECHAR 30
-#define DEPTH_NAME "DepthBufferTex"
-#define STENCIL_NAME "StencilBufferTex"
-//#define QV_TARGET_NAME "VREMQuadViewTarget"
-//#define VR_ONLY_NAME "VREM_technique_in_VR_only"
-//#define VR_ONLY_EFFECT "VRONLY_VREM.fx"
-/*#define QVALL 0
-#define QVOUTER 1
-#define QVINNER 2
-*/
 constexpr size_t CHAR_BUFFER_SIZE = 256;
 
 
@@ -194,7 +184,7 @@ enum class Feature : uint32_t
 	//null
 	Null = 0,
 	// Rotor : disable rotor when in cockpit view
-	Rotor = 1,
+	Sight = 1,
 	// GlobalPS : global effects, change color, sharpen, ... for cockpit or outside
 	GlobalPS = 2,
 	// Label : mask labels by cockpit frame
@@ -202,11 +192,11 @@ enum class Feature : uint32_t
 	// Get stencil : copy texture t4 from global illum shader
 	GetStencil = 4,
 	// IHADSS : handle feature for AH64 IHADSS
-	IHADSS = 5,
+	Markers = 5,
 	// define if VRMode
 	VRMode = 6,
 	// define if view is in welcome screen or map
-	mapMode = 7,
+	GlobalpreVS = 7,
 	// haze control
 	Haze = 8,
 	// haze control & flag MSAA
@@ -229,7 +219,7 @@ enum class Feature : uint32_t
 	// VS of 2nd global color change PS
 	VS_global2 = 21,
 	// PS of sky to not modify gAtmInstensity
-	VS_Sky = 22,
+	SkyVS = 22,
 	// VS ofglobal illum MSAA
 	VS_light_MSAA = 23,
 	// VS visor
@@ -241,13 +231,13 @@ enum class Feature : uint32_t
 // mapping between technique name and feature for debug display
 inline std::unordered_map<Feature, std::string> debug_feature_name = {
 	{Feature::Null, "Null"},
-	{Feature::Rotor, "Rotor"},
+	{Feature::Sight, "Sight"},
 	{Feature::GlobalPS, "GlobalPS"},
 	{Feature::Label, "Label"},
 	{Feature::GetStencil, "GetStencil"},
-	{Feature::IHADSS, "IHADSS"},
+	{Feature::Markers, "Markers"},
 	{Feature::VRMode, "VRMode"},
-	{Feature::mapMode, "mapMode"},
+	{Feature::GlobalpreVS, "GlobalpreVS"},
 	{Feature::Haze, "Haze"},
 	{Feature::HazeMSAA2x, "HazeMSAA2x"},
 	{Feature::NoReflect, "NoReflect"},
@@ -259,7 +249,7 @@ inline std::unordered_map<Feature, std::string> debug_feature_name = {
 	{Feature::Testing, "Testing"},
 	{Feature::VS_global2, "VS_global2"},
 	{Feature::VS_global1, "VS_global1"},
-	{Feature::VS_Sky, "VS_Sky"},
+	{Feature::SkyVS, "SkyVS"},
 	{Feature::GUI_MFD, "GUI_MFD"},
 	{Feature::VS_global1_MSAA, "VS_global1_MSAA"},
 	{Feature::VS_light_MSAA, "VS_light_MSAA"},
@@ -339,13 +329,22 @@ struct root_descriptor {
 	bool                          valid = false;
 };
 
-// one texture copy requested by a shader : t(src_reg, src_space) read by the shader -> slot
+// one texture copy requested by a shader. The source is a position in the list of the SRV of the
+// layout (sorted by space then register, our own SRV array excluded) :
+//   >= 0 : n-th SRV from the first one (0 = first)
+//   <  0 : n-th SRV from the last one  (-1 = last, -2 = second to last)
 struct tex_copy_def {
-	uint32_t src_reg;            // t# register of the SRV in the shader
-	uint32_t slot;               // destination slot (0..TEXCOUNT-1), read by the consumers in t(RVINDEX + slot)
-	uint32_t src_space = 0;      // register space of the SRV in the shader
+	int32_t  src_index;                    // position of the source texture
+	uint32_t slot;                         // destination slot (0..TEXCOUNT-1)
+	uint32_t srv_count = 0;                // 0 = any layout, otherwise only if the layout has exactly this number of SRV
 };
 
+struct saved_RenderTargetView {
+	bool copied = false;
+	reshade::api::resource_view RV = {};
+	uint32_t width = 0;
+	uint32_t height = 0;
+};
 
 struct __declspec(uuid("13A636BD-08E1-4A42-BFD4-E7102EE0E6E0"))
 	CmdData {
@@ -377,10 +376,20 @@ struct __declspec(uuid("13A636BD-08E1-4A42-BFD4-E7102EE0E6E0"))
 	bool                          tex_active = false;     // the bound pipeline consumes the copies
 	reshade::api::pipeline_layout tex_layout = {};
 	uint32_t                      tex_index = 0;
+
 	// texture copies requested by the bound pipeline (filled at bind, executed at draw)
 	uint32_t     copy_count = 0;
 	tex_copy_def copy_req[COPY_REQ_MAX];
 
+	//for render target
+	// request tracking in bind_pipeline
+	bool track_RT = false;
+	// request draw to enable call
+	bool authorizeRT_in_next_draw = false;
+	// request techniqe call in next bind_render_target
+	bool injectRT_in_next_bindRT = false;
+	// RT saved
+	saved_RenderTargetView last_RTV_saved;
 };
 
 
@@ -458,12 +467,6 @@ struct resource_DS_copy {
 	reshade::api::format fmt = reshade::api::format::unknown;
 };
 
-struct saved_RenderTargetView {
-	bool copied = false;
-	resource_view RV = {};
-	uint32_t width = 0;
-	uint32_t height = 0;
-};
 
 struct __declspec(uuid("6598CABA-191D-4E3C-8D3E-F61427F2BA51")) addon_shared
 {
@@ -483,6 +486,7 @@ struct __declspec(uuid("6598CABA-191D-4E3C-8D3E-F61427F2BA51")) addon_shared
 
 	// counter for the current display (eye + quad view)
 	short int count_display = 0;
+	short int max_count_display = 0;
 
 	//track mask for inside/outside view
 	bool not_track_mask_anymore = false;
@@ -583,6 +587,9 @@ struct __declspec(uuid("6598CABA-191D-4E3C-8D3E-F61427F2BA51")) addon_shared
 	//texture readed from file
 	bool texture_to_read = false;
 
+	//flag to confirm the game is no more in hangar/welcome screen (to avoid technique injection too soon)
+	bool inCockpit = false;
+
 };
 
 struct FilteredPipelineData {
@@ -629,7 +636,7 @@ inline uint64_t current_DepthStencil_handle = 0;
 // track render target
 // extern bool track_for_render_target; 
 // current render target view handle
-inline saved_RenderTargetView last_RTV_saved;
+//inline saved_RenderTargetView last_RTV_saved;
 inline uint64_t current_RTV_handle = 0;
 
 //*****************************************************************************
@@ -638,36 +645,34 @@ inline uint64_t current_RTV_handle = 0;
 inline  std::unordered_map<uint32_t, Shader_Definition> shader_by_hash =
 {
 	
-	//** DEFAULT **
-	// to filter out call for GUI and MFD
-	// use also to get RT in VR !
-	// { 0xbaf52bc8, Shader_Definition(action_log | action_replace | action_inject_settings | action_dump, Feature::GUI, L"hangar_test_PS.cso", 0, {SET_DEFAULT}) },
-	// test
-	//{ 0x8393f5c, Shader_Definition(action_log | action_dump, Feature::Testing , L"", 0, {SET_DEFAULT}) },
-	//{ 0xbaf52bc8, Shader_Definition(action_log | action_replace_bind, Feature::GUI, L"0xBAF52BC8.cso", 0, {SET_DEFAULT}) },
+	//sky VS to get cockpit mode
+	{ 0xe74f36ac, Shader_Definition(action_log|action_dump, Feature::SkyVS , L"", 0, {SET_DEFAULT}) },
 	
-	//global PS, to use for setting eye and modifying output
-	{ 0x8393f5c, Shader_Definition(action_log | action_replace | action_injectText | action_inject_settings, Feature::GlobalPS , L"global_PS.cso", 0, {SET_DEFAULT}) },
-	//{ 0x8393f5c, Shader_Definition(action_log | action_replace , Feature::GlobalPS , L"0x08393F5C.cso", 0, {SET_DEFAULT}) },
 
 	//illum to get stencil
-	// copies what the shader reads in t17 into slot 0, and t19 into slot 1
-	// PS (not working with F51 test)
-	//{ 0xe4b03aeb, Shader_Definition(action_log | action_get_text | action_dump, Feature::GUI, L"", 0, {SET_DEFAULT}, { {17, 0}, {19, 1} }) },
 	// VS
-	{ 0x2f94c836, Shader_Definition(action_log | action_get_text | action_dump, Feature::GUI, L"", 0, {SET_DEFAULT}, { {17, 0}, {19, 1} }) },
-	
+	{ 0x2f94c836, Shader_Definition(action_log | action_get_text, Feature::GUI, L"", 0, {SET_DEFAULT}, { {-8, 0}, {-6, 1} }) },
+
+	// VS just before first global PS, to use for getting render target
+	{ 0x1b0972e3 , Shader_Definition(action_track_RT , Feature::GlobalpreVS , L"", 0, {SET_DEFAULT}) },
+
+	//global PS, to use for setting eye, request technique injection and debug output
+	{ 0x8393f5c, Shader_Definition(action_log | action_replace | action_injectText | action_inject_settings| action_renderTechnique, Feature::GlobalPS , L"global_PS.cso", 0, {SET_DEFAULT}) },
+
+
+	//sight PS
+	//{ 0xe91e9d20, Shader_Definition(action_log | action_replace, Feature::Sight , L"sight_PS.cso", 0, {SET_DEFAULT}) },
+	{ 0xe91e9d20, Shader_Definition(action_log, Feature::Sight , L"", 0, {SET_DEFAULT}) },
+
+	//marker PS
+	{ 0x14ac74c1, Shader_Definition(action_replace | action_injectText | action_inject_settings, Feature::Markers , L"markers_PS.cso", 0, {SET_DEFAULT}) },
+
 
 	// test external
 	//{ 0x7828350d, Shader_Definition(action_log | action_dump, Feature::Testing , L"", 0, {SET_DEFAULT}) },
+	// 
+	// { 0xbaf52bc8, Shader_Definition(action_log | action_replace | action_inject_settings | action_dump, Feature::GUI, L"hangar_test_PS.cso", 0, {SET_DEFAULT}) },
 
-	/*
-	// copies what the shader reads in t0 into slot 0, and t2 into slot 1
-	{ 0x........, Shader_Definition(action_log | action_replace | action_get_text, Feature::GUI, L"marker_PS.cso", 0, {SET_DEFAULT}, { {0, 0}, {2, 1} }) },
-
-	// another shader copying its t1 (space 0) into slot 0
-	{ 0x........, Shader_Definition(action_log | action_get_text, Feature::GUI, L"", 0,	{SET_DEFAULT}, { {1, 0} }) },
-	*/
 };
 
 //*****************************************************************************
@@ -690,13 +695,41 @@ static const std::unordered_map<std::string, float*> var_mapping = {
 	//to read settings
 	//misc
 	{"var_testmask",& a_shared.cb_inject_values.testMask },
+	{"var_minmask",&a_shared.cb_inject_values.minMask },
+	{"var_maxmask",&a_shared.cb_inject_values.maxMask },
+	
 
 	// to share variables from addon to technique 
 	{UNIF_TECH_DISPLAY, &a_shared.cb_inject_values.tech_display},
 	
 };
 
+//*****************************************************************************
+// for techniques
+//to identify the texture usage in technique
+#define DEPTH_NAME "DepthBufferTex"
+#define STENCIL_NAME "StencilBufferTex"
+//#define QV_TARGET_NAME "VREMQuadViewTarget"
+//#define VR_ONLY_NAME "VREM_technique_in_VR_only"
+//#define VR_ONLY_EFFECT "VRONLY_VREM.fx"
+/*#define QVALL 0
+#define QVOUTER 1
+#define QVINNER 2
+*/
 
+//to inject textures in technique
+// texture slot -> semantic used in the techniques (.fx). nullptr = slot not exposed to techniques
+struct tex_slot_binding {
+	const char* semantic;
+	bool        stencil;     // read the stencil plane if the source is a depth-stencil
+};
+inline constexpr tex_slot_binding TEX_SLOT_BINDINGS[TEXCOUNT] = {
+	{ "STENCIL",   true },    // slot 0
+	{ "DEPTH", true  },    // slot 1
+};
+
+
+/*
 // to trigger render targfet tracking depending on settings (no single options)
 inline bool settings_for_render_target()
 {
@@ -704,3 +737,4 @@ inline bool settings_for_render_target()
 		(a_shared.VREM_setting[SET_TECHNIQUE] && g_shared_state->technique_enabled) || (a_shared.VREM_setting[SET_MISC] && a_shared.cb_inject_values.maskLabels)
 		);
 }
+*/

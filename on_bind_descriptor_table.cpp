@@ -108,7 +108,7 @@ extern "C" {
 
 #if _DEBUG_LOGS
         //too verbose
-		// log_update_descriptor_tables(device, count, updates);
+		log_update_descriptor_tables(device, count, updates);
 #endif
 		
         auto& vp = g_shared_state->VREM_pipelines;
@@ -161,7 +161,7 @@ extern "C" {
 
 #if _DEBUG_LOGS
         //too verbose
-        // log_copy_descriptor_tables(device, count, copies);
+        log_copy_descriptor_tables(device, count, copies);
 #endif
 
         auto& vp = g_shared_state->VREM_pipelines;

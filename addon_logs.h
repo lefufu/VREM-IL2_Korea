@@ -68,6 +68,7 @@ extern void log_empy_render_target();
 extern void log_error_png_not_found(std::filesystem::path dds_path);
 extern void log_error_dds_format(std::filesystem::path dds_path, std::string error);
 extern void log_error_png_resource(std::filesystem::path dds_path, std::string error);
+extern void log_error_cb_prepare(uint64_t handle);
 
 
 #if _DEBUG_LOGS 
@@ -114,7 +115,7 @@ extern void log_on_drawOrDispatch_indirect(indirect_command type, resource buffe
 extern void log_display_settings();
 extern void log_waiting_setting();
 extern void log_renderTarget_depth(uint32_t count, const resource_view* rtvs, resource_view dsv, command_list* cmd_list, uint64_t RTV_handle);
-extern void log_effect_requested();
+extern void log_effect_requested(CmdData& state);
 extern void log_preprocessor(std::string name, float targetValue, bool update, bool status, float readedValue, bool inFrame, uint16_t step, short int display_to_use);
 extern void log_technique_info(effect_runtime* runtime, effect_technique technique, std::string& name, std::string& eff_name, bool VR_technique_status, bool reshade_technique_status, int QV_target, bool has_texture, std::vector<uniform_mapping>& tech_uniforms);
 extern void log_export_texture(short int display_to_use);
@@ -157,4 +158,5 @@ extern void log_error_shader_type(uint32_t shader_hash);
 extern void log_init_device();
 extern void log_destroy_device();
 extern void log_on_create_pipeline_layout();
+extern void log_track_for_RT(std::string message);
 #endif

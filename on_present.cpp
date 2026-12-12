@@ -60,6 +60,8 @@ void intialize_counters()
     a_shared.count_display = 0;
 
     a_shared.cb_inject_values.mapMode = 1.0;
+	a_shared.inCockpit = false;
+
     do_not_draw = false;
     //a_shared.cb_inject_values.GUItodraw = 0.0;
 
@@ -78,7 +80,7 @@ void intialize_counters()
 
     track_for_texture = false;
 
-	last_RTV_saved.copied = false;
+	// last_RTV_saved.copied = false;
 
     // initialize flags for texture copy
     current_DepthStencil_handle = 0;
