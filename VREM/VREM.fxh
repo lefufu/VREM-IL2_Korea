@@ -11,10 +11,11 @@ sampler DepthBuffer { Texture = DepthBufferTex; };
 
 //stencil
 texture StencilBufferTex : STENCIL;
-sampler<uint4> StencilBuffer { Texture = StencilBufferTex; };
+sampler<float4> StencilBuffer { Texture = StencilBufferTex; };
 
 // variable pushed by VREM here
 uniform float unif_MSAA;
+uniform float unif_tech_display;
 
 #define AIRFRAME 1
 #define COCKPIT 2
@@ -23,6 +24,9 @@ uniform float unif_MSAA;
 #define GROUND 5
 #define PLANE 6
 #define SIGHT 7
+#define OBJECT 8
+#define TREE 9
+#define MIRROR 10
 
 
 int mak_value(float4 mask, float4 depth)
@@ -30,6 +34,7 @@ int mak_value(float4 mask, float4 depth)
     //aiframe
     int value = 0;
 
+/*
     if (mask.y > 0.1 && mask.y <= 0.4 && mask.w == 0)
     {
         value = AIRFRAME;	
@@ -58,7 +63,30 @@ int mak_value(float4 mask, float4 depth)
 	//if (depth.x > 0.015)
 	if (depth.x > 0.09)
         value = COCKPIT;
+*/
+    if (mask.w == 0 && depth.x == 0)
+        value = SKY;	
+    // 
+	else if (mask.w == 0 && depth.x > 0.01)
+		value = MIRROR;
+	
+	else if (mask.w >= 0.00 && mask.w <= 0.01 && depth.x < 0.01) 		
+		value = TREE;
+	
+    else if (mask.w >= 0.01 && mask.w <= 0.02) 		
+		value = OBJECT;
 
+    else if (mask.w > 0.02 && mask.w < 0.16)
+		value = GROUND;
+    // 
+    else if ((mask.w >= 0.16 && mask.w <= 0.18 && depth.x <= 0.01))
+		value = AIRFRAME;
+    // 
+    else if (mask.w >= 0.27 && mask.w <= 0.29) 
+		value = WATER;
+    // 
+    else if ((mask.w >= 0.30 && mask.w <= 0.43) || ( mask.w >= 0.16 && mask.w <= 0.18 && depth.x > 0.01)) 
+		value = COCKPIT;
     return value;
 }
 

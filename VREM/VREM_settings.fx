@@ -12,15 +12,52 @@
 uniform float set_default <
 	hidden = true;
 > = 1.0;
+
 //*************************
-//sight
+// technique
+uniform bool set_technique <
+    ui_label = "technique in game rendering";
+    ui_tooltip = "enable technique in game rendering";
+    ui_category = "6. Effects.";
+> = true;
+
+
+//*************************
+// debug
 // flag for the section
 uniform bool set_debug <
-    ui_label = "change hangar UI color";
-    ui_tooltip = "change hangar UI color";
-    ui_category = "7. Dev.";
+    ui_label = "enable debug options";
+    ui_tooltip = "enable debug options";
+    ui_category = "7. Debug";
 > = false;
 
+uniform int var_testmask <
+    ui_type = "combo";
+    ui_label = "test mask";
+    ui_tooltip = "Liste déroulante d'options";
+    ui_category = "7. Debug";
+    ui_items = "no display\0depth\0stencil\0mask\0";
+> = 0;
+
+uniform float var_minmask <
+    ui_type = "slider";
+    ui_label = "mask min value";
+    ui_tooltip = "mask min value";
+   ui_category = "7. Debug";
+    ui_min = 0.0;
+    ui_max = 1.0;
+    ui_step = 0.01;
+> = 1.0;
+
+uniform float var_maxmask <
+    ui_type = "slider";
+    ui_label = "mask max value";
+    ui_tooltip = "mask max value";
+   ui_category = "7. Debug";
+    ui_min = 0.0;
+    ui_max = 1.0;
+    ui_step = 0.01;
+> = 1.0;
 /*
 uniform bool set_clock_hours <
     ui_label = "Display hours needle";
