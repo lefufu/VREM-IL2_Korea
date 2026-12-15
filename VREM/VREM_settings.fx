@@ -14,12 +14,47 @@ uniform float set_default <
 > = 1.0;
 
 //*************************
+// masking
+uniform bool set_sight <
+    ui_label = "Sight displayed only for an eye";
+    ui_tooltip = "Choose eye in list below";
+    ui_category = "1. sight";
+> = false;
+
+uniform int var_sight <
+    ui_type = "combo";
+    ui_label = "Sight display for eye";
+    ui_tooltip = "Choose eye in list";
+    ui_category = "1. sight";
+    ui_items = "Left eye\0Right eye\0All\0";
+> = 0;
+
+uniform float var_sightstrength <
+    ui_type = "slider";
+    ui_label = "Sight re enforce";
+    ui_tooltip = "increase sight strenght";
+    ui_category = "1. sight";
+    ui_min = 1.0;
+    ui_max = 5.0;
+    ui_step = 0.1;
+> = 1.0;
+
+//*************************
+// masking
+uniform bool set_masking <
+    ui_label = "Navigation icon masked by airframe";
+    ui_tooltip = "Relaunch  game to take change into account";
+    ui_category = "2. masking";
+> = false;
+
+
+//*************************
 // technique
 uniform bool set_technique <
-    ui_label = "technique in game rendering";
-    ui_tooltip = "enable technique in game rendering";
-    ui_category = "6. Effects.";
-> = true;
+    ui_label = "Technique in game rendering";
+    ui_tooltip = "Relaunch  game to take change into account";
+    ui_category = "3. technique";
+> = false;
 
 
 //*************************
@@ -34,9 +69,9 @@ uniform bool set_debug <
 uniform int var_testmask <
     ui_type = "combo";
     ui_label = "test mask";
-    ui_tooltip = "Liste déroulante d'options";
+    ui_tooltip = "test mask in technique";
     ui_category = "7. Debug";
-    ui_items = "no display\0depth\0stencil\0mask\0";
+    ui_items = "no display\0depth\0stencil\0mask\0inCockpit\0";
 > = 0;
 
 uniform float var_minmask <
@@ -47,7 +82,8 @@ uniform float var_minmask <
     ui_min = 0.0;
     ui_max = 1.0;
     ui_step = 0.01;
-> = 1.0;
+	hidden = true;
+> = 0.0;
 
 uniform float var_maxmask <
     ui_type = "slider";
@@ -57,6 +93,7 @@ uniform float var_maxmask <
     ui_min = 0.0;
     ui_max = 1.0;
     ui_step = 0.01;
+	hidden = true;
 > = 1.0;
 /*
 uniform bool set_clock_hours <

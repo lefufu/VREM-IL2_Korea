@@ -2,8 +2,8 @@
 // VREM Uniform variable handled by VREM
 
 //MASK texture 
-texture MaskBuffetTex : MASK;
-sampler<float4> MaskBuffer { Texture = MaskBuffetTex; };
+//texture MaskBuffetTex : MASK;
+//sampler<float4> MaskBuffer { Texture = MaskBuffetTex; };
 
 // depth texture
 texture DepthBufferTex : DEPTH;
@@ -14,8 +14,8 @@ texture StencilBufferTex : STENCIL;
 sampler<float4> StencilBuffer { Texture = StencilBufferTex; };
 
 // variable pushed by VREM here
-uniform float unif_MSAA;
-uniform float unif_tech_display;
+uniform float unif_MSAA < hidden = true; >;
+uniform float unif_tech_display < hidden = true; >;
 
 #define AIRFRAME 1
 #define COCKPIT 2
@@ -79,13 +79,13 @@ int mak_value(float4 mask, float4 depth)
     else if (mask.w > 0.02 && mask.w < 0.16)
 		value = GROUND;
     // 
-    else if ((mask.w >= 0.16 && mask.w <= 0.18 && depth.x <= 0.01))
+    else if ((mask.w >= 0.16 && mask.w <= 0.18 && depth.x <= 0.02))
 		value = AIRFRAME;
     // 
     else if (mask.w >= 0.27 && mask.w <= 0.29) 
 		value = WATER;
     // 
-    else if ((mask.w >= 0.30 && mask.w <= 0.43) || ( mask.w >= 0.16 && mask.w <= 0.18 && depth.x > 0.01)) 
+    else if ((mask.w >= 0.30 && mask.w <= 0.43) || ( mask.w >= 0.16 && mask.w <= 0.18 && depth.x > 0.02)) 
 		value = COCKPIT;
     return value;
 }
@@ -93,14 +93,12 @@ int mak_value(float4 mask, float4 depth)
 bool is_cockpit(float2 coord)
 {
     bool check = false;
+		
+	float4 mask = tex2Dlod(StencilBuffer, float4(coord, 0, 0));
+	float4 depth = tex2Dlod(DepthBuffer, float4(coord, 0, 0));
 	
-	float2 coord2;
-	coord2.x = coord.x;
-	coord2.y = coord.y;
-	
-	uint sampledData = tex2Dlod(MaskBuffer, float4(coord2, 0, 0)).g;
-	
-	if (sampledData == 40)
+	//if ((mask.w >= 0.30 && mask.w <= 0.43) || ( mask.w >= 0.16 && mask.w <= 0.18 && depth.x > 0.02)) 
+	if (mak_value(mask, depth) == COCKPIT)
         check = true;
 	
 	return check;
