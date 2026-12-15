@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 //
-// Reshade DCS VREM2 addon. VR Enhancer Mod for IDCS using reshade
+// Reshade IL2 Korea VREM addon. VR Enhancer Mod for IL2 KOREA using reshade
 // "hot" reload of mod possible using a Reshade addon as launcher (loaded with the game)
 // and a dll containing the mod logic itselve. Mod settings are in uniforms of a technique
 // 
@@ -535,7 +535,7 @@ void log_increase_count_display()
 	if (g_shared_state->debug_log && flag_capture)
 	{
 		std::stringstream s;
-		s << "addon - on_bind_pipeline : update draw count : " << a_shared.count_display << ", mapMode = " << a_shared.cb_inject_values.mapMode << ";";
+		s << "addon - on_bind_pipeline : update draw count : " << a_shared.count_display << ", cockpit mode = " << a_shared.sky << ";";
 		reshade::log::message(reshade::log::level::info, s.str().c_str());
 	}
 }
@@ -936,7 +936,7 @@ void log_renderTarget_depth(uint32_t count, const resource_view* rtvs, resource_
 {
 	
 	
-	if (g_shared_state->debug_log && (flag_capture || g_shared_state->shader_hunter))
+	if ((g_shared_state->debug_log || g_shared_state->shader_hunter) && flag_capture)
 	{
 		std::stringstream s;
 
@@ -1794,6 +1794,27 @@ void log_track_for_RT(std::string message)
 	{
 		std::stringstream s;
 		s << "addon - process_action_bind : engaging tracking for render target : "<< message << ";";
+		reshade::log::message(reshade::log::level::info, s.str().c_str());
+	}
+}
+
+
+void log_in_cockpit()
+{
+	if (g_shared_state->debug_log && flag_capture)
+	{
+		std::stringstream s;
+		s << "addon - on_bind_pipeline : cockpit mode set;";
+		reshade::log::message(reshade::log::level::info, s.str().c_str());
+	}
+}
+
+void log_skip_draw()
+{
+	if (g_shared_state->debug_log && flag_capture)
+	{
+		std::stringstream s;
+		s << "addon - on_draw : skipping draw";
 		reshade::log::message(reshade::log::level::info, s.str().c_str());
 	}
 }

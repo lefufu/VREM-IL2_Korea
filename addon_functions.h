@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 //
-// Reshade DCS VREM2 addon. VR Enhancer Mod for IDCS using reshade
+// Reshade IL2 Korea VREM addon. VR Enhancer Mod for IL2 KOREA using reshade
 // "hot" reload of mod possible using a Reshade addon as launcher (loaded with the game)
 // and a dll containing the mod logic itselve. Mod settings are in uniforms of a technique
 // 
@@ -109,7 +109,7 @@ extern void vrem_destroy_cb_buffer(device* dev);
 extern void vrem_write_cb();
 extern void vrem_cb_prepare(CmdData& data, pipeline_layout layout, uint32_t action);
 extern void vrem_cb_push(command_list* cmd, shader_stage stage);
-extern void process_actions_draw(command_list* commandList);
+extern bool process_actions_draw(command_list* commandList);
 
 extern void track_root_descriptors(reshade::api::command_list* cmd, reshade::api::pipeline_layout layout,	uint32_t param_index, const reshade::api::descriptor_table_update& update);
 extern bool find_bound_descriptor(reshade::api::command_list* cmd, reshade::api::descriptor_type type,	uint32_t reg, uint32_t space, tracked_descriptor& out);

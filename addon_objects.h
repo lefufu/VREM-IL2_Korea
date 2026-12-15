@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 //
-// Reshade DCS VREM2 addon. VR Enhancer Mod for IDCS using reshade
+// Reshade IL2 Korea VREM addon. VR Enhancer Mod for IL2 KOREA using reshade
 // "hot" reload of mod possible using a Reshade addon as launcher (loaded with the game)
 // and a dll containing the mod logic itselve. Mod settings are in uniforms of a technique
 // 
@@ -197,8 +197,8 @@ enum class Feature : uint32_t
 	VRMode = 6,
 	// define if view is in welcome screen or map
 	GlobalpreVS = 7,
-	// haze control
-	Haze = 8,
+	// cockpit PS to allow technique injection
+	CockpitPS = 8,
 	// haze control & flag MSAA
 	HazeMSAA2x = 9,
 	// remove A10C instrument reflect
@@ -238,7 +238,7 @@ inline std::unordered_map<Feature, std::string> debug_feature_name = {
 	{Feature::Markers, "Markers"},
 	{Feature::VRMode, "VRMode"},
 	{Feature::GlobalpreVS, "GlobalpreVS"},
-	{Feature::Haze, "Haze"},
+	{Feature::CockpitPS, "CockpitPS"},
 	{Feature::HazeMSAA2x, "HazeMSAA2x"},
 	{Feature::NoReflect, "NoReflect"},
 	{Feature::NS430, "NS430"},
@@ -267,9 +267,10 @@ inline std::unordered_map<Feature, std::string> debug_feature_name = {
 static const int SETTINGS_SIZE = 12;
 
 constexpr uint8_t SET_DEFAULT = 0;
-constexpr uint8_t SET_MISC = 1;
+constexpr uint8_t SET_SIGHT = 1;
 constexpr uint8_t SET_TECHNIQUE = 2;
-constexpr uint8_t SET_STOPWATCH = 3;
+constexpr uint8_t SET_MASKING = 3;
+constexpr uint8_t SET_STOPWATCH = 4;
 constexpr uint8_t SET_DEBUG = 10;
 
 // 
@@ -588,7 +589,8 @@ struct __declspec(uuid("6598CABA-191D-4E3C-8D3E-F61427F2BA51")) addon_shared
 	bool texture_to_read = false;
 
 	//flag to confirm the game is no more in hangar/welcome screen (to avoid technique injection too soon)
-	bool inCockpit = false;
+	bool sky = false;
+	//bool inCockpit = false;
 
 };
 
@@ -646,26 +648,31 @@ inline  std::unordered_map<uint32_t, Shader_Definition> shader_by_hash =
 {
 	
 	//sky VS to get cockpit mode
-	{ 0xe74f36ac, Shader_Definition(action_log|action_dump, Feature::SkyVS , L"", 0, {SET_DEFAULT}) },
+	{ 0xe74f36ac, Shader_Definition(action_log, Feature::SkyVS , L"", 0, {SET_DEFAULT}) },
+	
+	//cockpit PS to allow technique injection
+	{ 0xec23321c, Shader_Definition(action_log, Feature::CockpitPS , L"", 0, {SET_DEFAULT}) },
 	
 
 	//illum to get stencil
 	// VS
-	{ 0x2f94c836, Shader_Definition(action_log | action_get_text, Feature::GUI, L"", 0, {SET_DEFAULT}, { {-8, 0}, {-6, 1} }) },
+	{ 0x2f94c836, Shader_Definition(action_log | action_get_text, Feature::GUI, L"", 0, {SET_MASKING, SET_TECHNIQUE}, { {-8, 0}, {-6, 1} }) },
 
 	// VS just before first global PS, to use for getting render target
-	{ 0x1b0972e3 , Shader_Definition(action_track_RT , Feature::GlobalpreVS , L"", 0, {SET_DEFAULT}) },
-
+	{ 0x1b0972e3 , Shader_Definition(action_track_RT , Feature::GlobalpreVS , L"", 0, {SET_TECHNIQUE}) },
+#if _DEBUG
 	//global PS, to use for setting eye, request technique injection and debug output
 	{ 0x8393f5c, Shader_Definition(action_log | action_replace | action_injectText | action_inject_settings| action_renderTechnique, Feature::GlobalPS , L"global_PS.cso", 0, {SET_DEFAULT}) },
-
+#else
+	{ 0x8393f5c, Shader_Definition(action_log | action_injectText | action_inject_settings | action_renderTechnique, Feature::GlobalPS , L"", 0, {SET_DEFAULT}) },
+#endif
 
 	//sight PS
-	//{ 0xe91e9d20, Shader_Definition(action_log | action_replace, Feature::Sight , L"sight_PS.cso", 0, {SET_DEFAULT}) },
-	{ 0xe91e9d20, Shader_Definition(action_log, Feature::Sight , L"", 0, {SET_DEFAULT}) },
+	{ 0xe91e9d20, Shader_Definition(action_log | action_replace | action_inject_settings, Feature::Sight , L"sight_PS.cso", 0, {SET_SIGHT}) },
+	//{ 0xe91e9d20, Shader_Definition(action_log, Feature::Sight , L"", 0, {SET_SIGHT}) },
 
 	//marker PS
-	{ 0x14ac74c1, Shader_Definition(action_replace | action_injectText | action_inject_settings, Feature::Markers , L"markers_PS.cso", 0, {SET_DEFAULT}) },
+	{ 0x14ac74c1, Shader_Definition(action_replace | action_injectText | action_inject_settings, Feature::Markers , L"markers_PS.cso", 0, {SET_MASKING}) },
 
 
 	// test external
@@ -684,16 +691,24 @@ inline  std::unordered_map<uint32_t, Shader_Definition> shader_by_hash =
 #define TECH_PRE "VREM_"
 
 // settings
+// values in a_shared.VREM_setting[SET_*]
 inline std::unordered_map<std::string, int> settings_mapping = {
 	{"set_default", SET_DEFAULT},
-	{"set_debug", SET_DEBUG},
+	{"set_sight", SET_SIGHT},
+	{"set_masking", SET_MASKING },
 	{"set_technique", SET_TECHNIQUE },
+	{"set_debug", SET_DEBUG},
 };
 
 //variables 
 static const std::unordered_map<std::string, float*> var_mapping = {
 	//to read settings
-	//misc
+	// sight
+	{"var_sight",&a_shared.cb_inject_values.eye_sight },
+	{"var_sightstrength",&a_shared.cb_inject_values.sightstrength },
+	
+
+	//debug
 	{"var_testmask",& a_shared.cb_inject_values.testMask },
 	{"var_minmask",&a_shared.cb_inject_values.minMask },
 	{"var_maxmask",&a_shared.cb_inject_values.maxMask },

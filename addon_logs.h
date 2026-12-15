@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 //
-// Reshade DCS VREM2 addon. VR Enhancer Mod for IDCS using reshade
+// Reshade IL2 Korea VREM addon. VR Enhancer Mod for IL2 KOREA using reshade
 // "hot" reload of mod possible using a Reshade addon as launcher (loaded with the game)
 // and a dll containing the mod logic itselve. Mod settings are in uniforms of a technique
 // 
@@ -69,7 +69,7 @@ extern void log_error_png_not_found(std::filesystem::path dds_path);
 extern void log_error_dds_format(std::filesystem::path dds_path, std::string error);
 extern void log_error_png_resource(std::filesystem::path dds_path, std::string error);
 extern void log_error_cb_prepare(uint64_t handle);
-
+extern void log_error_shader_type(uint32_t shader_hash);
 
 #if _DEBUG_LOGS 
 extern void log_addon_init();
@@ -154,9 +154,10 @@ extern void log_update_descriptor_tables(device* device, uint32_t count, const d
 extern void log_copy_descriptor_tables(device* device, uint32_t count, const descriptor_table_copy* copies);
 extern void  log_reset_command_list(command_list* cmd_list);
 extern void log_bound_tables(device* dev, const CmdData& st);
-extern void log_error_shader_type(uint32_t shader_hash);
 extern void log_init_device();
 extern void log_destroy_device();
 extern void log_on_create_pipeline_layout();
 extern void log_track_for_RT(std::string message);
+extern void log_in_cockpit();
+extern void log_skip_draw();
 #endif

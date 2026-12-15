@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 //
-// Reshade DCS VREM2 addon. VR Enhancer Mod for IDCS using reshade
+// Reshade IL2 Korea VREM addon. VR Enhancer Mod for IL2 KOREA using reshade
 // "hot" reload of mod possible using a Reshade addon as launcher (loaded with the game)
 // and a dll containing the mod logic itselve. Mod settings are in uniforms of a technique
 // 
@@ -59,8 +59,8 @@ void intialize_counters()
     // to know the current display : 2D, VR standard: left/right, VR quad view : left eye outer + inner + right eye outer+inner
     a_shared.count_display = 0;
 
-    a_shared.cb_inject_values.mapMode = 1.0;
-	a_shared.inCockpit = false;
+	a_shared.sky = false;
+    a_shared.cb_inject_values.inCockpit = 0.0;
 
     do_not_draw = false;
     //a_shared.cb_inject_values.GUItodraw = 0.0;

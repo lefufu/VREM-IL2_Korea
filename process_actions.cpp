@@ -1,7 +1,7 @@
 
 ///////////////////////////////////////////////////////////////////////
 //
-// Reshade DCS VREM2 addon. VR Enhancer Mod for IDCS using reshade
+// Reshade IL2 Korea VREM addon. VR Enhancer Mod for IL2 KOREA using reshade
 // "hot" reload of mod possible using a Reshade addon as launcher (loaded with the game)
 // and a dll containing the mod logic itselve. Mod settings are in uniforms of a technique
 // 
@@ -95,26 +95,49 @@ bool process_action_bind(CmdData &cmddata, FilteredPipelineData pipe_data, comma
 		{
 			if (shader.feature == Feature::SkyVS)
 			{
-				a_shared.inCockpit = true;
-				if (g_shared_state->debug_log && flag_capture)
-				{
-					std::stringstream s;
-					s << "**** cockpit detected ******";
-					reshade::log::message(reshade::log::level::info, s.str().c_str());
-				}
+				a_shared.sky = true;
 			}
 
 			if (shader.feature == Feature::GlobalPS)
 			{
 				a_shared.count_display = a_shared.count_display +1 ;
 				if (a_shared.cb_inject_values.max_display < a_shared.count_display) a_shared.cb_inject_values.max_display = a_shared.count_display;
-
+#ifdef _DEBUG
+				log_increase_count_display();
+#endif
 			}
+
+			if (shader.feature == Feature::Sight && a_shared.VREM_setting[SET_SIGHT])
+			{
+				
+				if (a_shared.count_display == a_shared.cb_inject_values.eye_sight)
+				{
+					cmddata.do_not_draw = true;
+				}
+#ifdef _DEBUG
+				log_increase_count_display();
+#endif
+			}
+
+			if (shader.feature == Feature::CockpitPS)
+			{
+
+				if (a_shared.sky)
+				{
+					a_shared.cb_inject_values.inCockpit = 1.0;
+#ifdef _DEBUG
+					log_in_cockpit();
+#endif
+				}
+			}
+
+			
+
 		}
 
 		
 		//**************************************************
-		if ((shader.action & action_track_RT) && a_shared.inCockpit)
+		if ((shader.action & action_track_RT) && a_shared.sky)
 		{
 			//engage render target tracking
 			//if (shader.feature == Feature::GlobalpreVS)
@@ -132,7 +155,7 @@ bool process_action_bind(CmdData &cmddata, FilteredPipelineData pipe_data, comma
 
 
 		//**************************************************
-		if ((shader.action & action_renderTechnique) && a_shared.inCockpit)
+		if ((shader.action & action_renderTechnique) && a_shared.sky)
 		{
 			//engage render target request
 			{
@@ -146,25 +169,7 @@ bool process_action_bind(CmdData &cmddata, FilteredPipelineData pipe_data, comma
 #endif
 			}
 		}
-		
-		/*
-		//**************************************************
-		if (shader.action & action_renderTechnique)
-		{
-			// engage process to render technique
-			//if (shader.feature == Feature::GlobalPS)
-			{
-				cmddata.track_RT = false;
-				cmddata.authorizeRT_in_next_draw = true;
-#ifdef _DEBUG
-				log_effect_requested(cmddata);
-#endif
-			}
 
-		}
-		*/
-
-		//**************************************************
 	}
 
 	// replace the pipeline if needed
@@ -184,9 +189,12 @@ bool process_action_bind(CmdData &cmddata, FilteredPipelineData pipe_data, comma
 //*******************************************************************************************************
 // process action in draw for the shader/pipeline if needed
 
-void process_actions_draw(command_list* commandList)
+bool process_actions_draw(command_list* commandList)
 {
 	CmdData& state = commandList->get_private_data<CmdData>();
+
+	//display draw by default
+	bool skip_draw = false;
 
 	//push CB if needed
 	vrem_cb_push(commandList, shader_stage::all_graphics);
@@ -210,6 +218,16 @@ void process_actions_draw(command_list* commandList)
 		}
 	}
 
+	//**************************************************
+	if (state.do_not_draw)
+	{
+		skip_draw = true;
+#ifdef _DEBUG
+		log_skip_draw();
+#endif
+		
+
+	}
 
 #ifdef _DEBUG
 	// dump bound textures / constant buffers requested by action_dump (capture frame only)
@@ -217,4 +235,5 @@ void process_actions_draw(command_list* commandList)
 		dump_bound_descriptors(commandList);
 #endif
 
+	return skip_draw;
 }

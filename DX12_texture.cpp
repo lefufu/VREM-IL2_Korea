@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 //
-// Reshade DCS VREM2 addon. VR Enhancer Mod for IDCS using reshade
+// Reshade IL2 Korea VREM addon. VR Enhancer Mod for IL2 KOREA using reshade
 // "hot" reload of mod possible using a Reshade addon as launcher (loaded with the game)
 // and a dll containing the mod logic itselve. Mod settings are in uniforms of a technique
 // 
@@ -73,6 +73,7 @@ void vrem_tex_bind_technique(command_list* cmd)
 	resource_view views[TEXCOUNT] = {};
 	{
 		std::shared_lock lock(g_tex_mutex);
+
 		for (uint32_t slot = 0; slot < (uint32_t)TEXCOUNT; ++slot)
 			if (const resource_DS_copy* c = find_slot_copy(st, slot))
 				views[slot] = c->texresource_view;
@@ -300,10 +301,12 @@ void vrem_copy_at_draw(command_list* cmd)
 			static bool logged[TEXCOUNT] = {};
 			if (!logged[req.slot]) {
 				logged[req.slot] = true;
+#ifdef _DEBUG
 				std::stringstream s;
 				s << "addon - copy_texture : slot " << req.slot << " index " << req.src_index
 					<< " -> t" << reg << " space" << space << " not bound; ";
 				reshade::log::message(reshade::log::level::info, s.str().c_str());
+#endif
 			}
 			continue;
 		}
@@ -314,21 +317,25 @@ void vrem_copy_at_draw(command_list* cmd)
 		copy_source(cmd, req.slot, src, resource_usage::shader_resource);
 
 		static int n2 = 0;
+#ifdef _DEBUG
 		if (n2++ < 10) {
 			std::stringstream s;
 			s << "addon - copy_texture : slot " << req.slot << " <- index " << req.src_index
 				<< " (t" << reg << ", layout SRV count=" << n << ") src res 0x" << std::hex << src.handle << "; ";
 			reshade::log::message(reshade::log::level::info, s.str().c_str());
 		}
+#endif
 	}
 
 	if (applied == 0) {
 		static int n3 = 0;
+#ifdef _DEBUG
 		if (n3++ < 5) {
 			std::stringstream s;
 			s << "addon - copy_texture : no rule matches this pipeline (layout SRV count=" << n << "); ";
 			reshade::log::message(reshade::log::level::info, s.str().c_str());
 		}
+#endif
 	}
 }
 //*******************************************************************************
@@ -378,12 +385,14 @@ void vrem_tex_push(command_list* cmd)
 	cmd->push_descriptors(shader_stage::pixel, st.tex_layout, st.tex_index, upd);
 
 	static int n = 0;
+#ifdef _DEBUG
 	if (n++ < 5) {
 		std::stringstream s;
 		s << "addon - tex push : layout=0x" << std::hex << st.tex_layout.handle << std::dec
 			<< " param_index=" << st.tex_index << "; ";
 		reshade::log::message(reshade::log::level::info, s.str().c_str());
 	}
+#endif
 }
 
 //*******************************************************************************

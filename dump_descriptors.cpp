@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 //
-// Reshade DCS VREM2 addon. VR Enhancer Mod for IDCS using reshade
+// Reshade IL2 Korea VREM addon. VR Enhancer Mod for IL2 KOREA using reshade
 // "hot" reload of mod possible using a Reshade addon as launcher (loaded with the game)
 // and a dll containing the mod logic itselve. Mod settings are in uniforms of a technique
 // 
@@ -49,7 +49,9 @@
 #include "addon_logs.h"
 #include "to_string.hpp"
 
+
 #ifdef _DEBUG
+
 #include "export_texture_DX12.hpp"
 #include "export_CB_DX12.hpp"
 
@@ -58,6 +60,7 @@ using namespace reshade::api;
 static TextureExporter        g_texture_exporter;
 static ConstantBufferExporter g_cb_exporter;
 
+#endif
 
 //*******************************************************************************
 // find the descriptor bound to a register by the descriptor tables or the root descriptors
@@ -134,7 +137,7 @@ bool find_bound_descriptor(command_list* cmd, descriptor_type type, uint32_t reg
 	return false;
 }
 
-
+#ifdef _DEBUG
 //*******************************************************************************
 // dump the textures (SRV) and constant buffers bound by the descriptor tables at draw time.
 // same table -> (heap, offset) -> tracked descriptor resolution as log_bound_tables()

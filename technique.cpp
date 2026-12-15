@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 //
-// Reshade DCS VREM2 addon. VR Enhancer Mod for IDCS using reshade
+// Reshade IL2 Korea VREM addon. VR Enhancer Mod for IL2 KOREA using reshade
 // "hot" reload of mod possible using a Reshade addon as launcher (loaded with the game)
 // and a dll containing the mod logic itselve. Mod settings are in uniforms of a technique
 // 
@@ -322,9 +322,12 @@ void render_technique(short int display_to_use, command_list* cmd_list) {
     // do not engage effect if render target view is not identified and either in 2D or in VR with enough time to get texture
 //if (flag_capture)
 
+    
+
     auto& st = cmd_list->get_private_data<CmdData>();
     //if (last_RTV_saved.copied && !a_shared.cb_inject_values.mapMode  && ((a_shared.wait_for_technique > FRAME_BEFORE_TECHNIQUE && a_shared.cb_inject_values.max_display > 0) || a_shared.cb_inject_values.max_display == 0))
-    if (st.last_RTV_saved.copied )
+     // if (st.last_RTV_saved.copied && a_shared.cb_inject_values.inCockpit)
+    if (st.last_RTV_saved.copied)
     {
         
         // update preprocessor variables for technique rendering
@@ -353,17 +356,10 @@ void render_technique(short int display_to_use, command_list* cmd_list) {
             // render all activated techniques 
             {
 
-                a_shared.cb_inject_values.tech_display = 1;
 				bool render_effect = false;
 
                 for (int i = 0; i < g_shared_state->technique_vector.size(); ++i)
-                {
-
-                    bool render_tech = false;
-                    
-                    //workaround for dev
-                    render_tech = true;
-                    
+                {                       
                     //if(render_tech)
 					if (g_shared_state->technique_vector[i].reshade_technique_status)
                     {
@@ -378,49 +374,80 @@ void render_technique(short int display_to_use, command_list* cmd_list) {
                                 
                                 if (u.name.starts_with("unif_"))
                                 {
+									a_shared.cb_inject_values.tech_display = 1.0;
                                     g_shared_state->runtime->set_uniform_value_float(u.unif_variable, *u.vrem_variable);
+                                    // g_shared_state->runtime->set_uniform_value_float(u.unif_variable, 1.0);
 #if _DEBUG_LOGS
                                     log_set_uniform_value(u.name, *u.vrem_variable);
 #endif
 									//save the uniform to reset if after rendering the technique
                                     if (u.name == UNIF_TECH_DISPLAY)
+                                    {
                                         unif_tech_display = u.unif_variable;
+                                        g_shared_state->runtime->set_uniform_value_float(u.unif_variable, 1.0);
+
+                                    }
 
                                 }
                             }
                     
                         }
 
-                        
-                        if (a_shared.cb_inject_values.max_display == 2)
+                        if (a_shared.cb_inject_values.max_display == 2 && a_shared.count_display == 1)
                         {
-							// 2 display : VR mode => each tehcnique to be rendered twice, once for each eye
+							// 2 display : 1st eye of VR mode => each tehcnique to be rendered twice, once for each eye
+                            g_shared_state->runtime->set_uniform_value_float(unif_tech_display, 1.0);
                             g_shared_state->runtime->render_technique(g_shared_state->technique_vector[i].technique, cmd_list, st.last_RTV_saved.RV, st.last_RTV_saved.RV);
                             render_effect = false;
-                        }
-                        else
-                        {
-                            //1D display : all techniques rendered with render_effects
-                            render_effect = true;
 
                         }
+                        else {                        
+                            //1D display or second VR eye : all techniques rendered with render_effects
+                            render_effect = true;
+
+                        } 
+
 #if _DEBUG_LOGS
                         log_effect(g_shared_state->technique_vector[i], cmd_list, st.last_RTV_saved.RV);
 #endif
-                        //g_shared_state->runtime->render_technique(g_shared_state->technique_vector[i].technique, cmd_list, st.last_RTV_saved.RV, st.last_RTV_saved.RV);
-                        //g_shared_state->runtime->render_effects( cmd_list, st.last_RTV_saved.RV, st.last_RTV_saved.RV);
-
-						//reset uniform UNIF_TECH_DISPLAY
-                        if (unif_tech_display.handle != 0) 
-                            g_shared_state->runtime->set_uniform_value_float(unif_tech_display, 0);
                     }
                 }
-
 
                 if (render_effect)
                 {
                     //1D display : all techniques rendered with render_effects
+
+                   //set uniform UNIF_TECH_DISPLAY to have VREM technique rendering only in cockpit view
+                    for (int i = 0; i < g_shared_state->technique_vector.size(); ++i)
+                    {
+                        if (g_shared_state->technique_vector[i].reshade_technique_status)
+                        {
+                            for (const auto& u : g_shared_state->technique_vector[i].uniform)
+                            {
+                                if (u.name == UNIF_TECH_DISPLAY && u.unif_variable.handle != 0)
+                                {
+                                    g_shared_state->runtime->set_uniform_value_float(u.unif_variable, 1.0);
+                                }
+                            }
+                        }
+                    }
+
                     g_shared_state->runtime->render_effects(cmd_list, st.last_RTV_saved.RV, st.last_RTV_saved.RV);
+
+					//reset uniform UNIF_TECH_DISPLAY
+                    for (int i = 0; i < g_shared_state->technique_vector.size(); ++i)
+                    {
+                        if (g_shared_state->technique_vector[i].reshade_technique_status)
+                        {
+                            for (const auto& u : g_shared_state->technique_vector[i].uniform)
+                            {
+                                if (u.name == UNIF_TECH_DISPLAY && u.unif_variable.handle != 0)
+                                {
+                                    g_shared_state->runtime->set_uniform_value_float(u.unif_variable, 0.0);
+                                }
+                            }
+					    }
+                    }
                 }
 
             }

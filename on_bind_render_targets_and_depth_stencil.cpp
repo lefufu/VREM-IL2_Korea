@@ -1,7 +1,7 @@
 
 ///////////////////////////////////////////////////////////////////////
 //
-// Reshade DCS VREM2 addon. VR Enhancer Mod for IDCS using reshade
+// Reshade IL2 Korea VREM addon. VR Enhancer Mod for IL2 KOREA using reshade
 // "hot" reload of mod possible using a Reshade addon as launcher (loaded with the game)
 // and a dll containing the mod logic itselve. Mod settings are in uniforms of a technique
 // 
@@ -52,7 +52,6 @@
 
 #include "to_string.hpp"
 
-
 using namespace reshade::api;
 
 #ifdef _DEBUG
@@ -73,7 +72,7 @@ extern "C" {
 
 #endif
 		auto& st = cmd_list->get_private_data<CmdData>();
-
+		
 		// ************************************************************************************************
 		// copy render target if tracking	
 		// 
@@ -129,7 +128,7 @@ extern "C" {
 		// ************************************************************************************************
 		// engage technique rendering if requested
 
-		if (st.injectRT_in_next_bindRT)
+		if (st.injectRT_in_next_bindRT && a_shared.VREM_setting[SET_TECHNIQUE])
 		{
 			st.injectRT_in_next_bindRT = false;
 			render_technique(a_shared.count_display, cmd_list);

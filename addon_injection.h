@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 //
-// Reshade DCS VREM2 addon. VR Enhancer Mod for IDCS using reshade
+// Reshade IL2 Korea VREM addon. VR Enhancer Mod for IL2 KOREA using reshade
 // "hot" reload of mod possible using a Reshade addon as launcher (loaded with the game)
 // and a dll containing the mod logic itselve. Mod settings are in uniforms of a technique
 // 
@@ -79,11 +79,11 @@ struct ShaderInjectData {
 	float testGlobal; //0.z
 	float minMask; //0.w
 	float maxMask; //1.x
-	float mapMode; //1.y
+	float eye_sight; //1.y
 	float VRMode; //1.z
 	float maskLabels; //1.w
-	float hazeReduction; //2.x => used in asm !
-	float noReflect; //2.y
+	float inCockpit; //2.x 
+	float sightstrength; //2.y
 	float AAMode; //2.z
 	float tech_display; //2.w
 	float NVGColor; //3.x

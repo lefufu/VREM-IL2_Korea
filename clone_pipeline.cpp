@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 //
-// Reshade DCS VREM2 addon. VR Enhancer Mod for IDCS using reshade
+// Reshade IL2 Korea VREM addon. VR Enhancer Mod for IL2 KOREA using reshade
 // ----------------------------------------------------------------------------------------
 //  clone pipeline and add reference of the cloned pipeline in the original 
 // ----------------------------------------------------------------------------------------

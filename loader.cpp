@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 //
-// Reshade DCS VREM2 addon. VR Enhancer Mod for IDCS using reshade
+// Reshade IL2 Korea VREM addon. VR Enhancer Mod for IL2 KOREA using reshade
 // "hot" reload of mod possible using a Reshade addon as launcher (loaded with the game)
 // and a dll containing the mod logic itselve. Mod settings are in uniforms of a technique
 // 
@@ -65,9 +65,9 @@ struct addon_shared a_shared;
 extern "C" __declspec(dllexport) const char* NAME = "Korea VREM";
 extern "C" __declspec(dllexport) const char* DESCRIPTION = 
 #if _DEBUG
-"VR Enhancer Mod 2 for IL2 Korea 0.1 (DEBUG - Hot Reload Enabled).";
+"VR Enhancer Mod 2 for IL2 Korea 1.0 (DEBUG - Hot Reload Enabled).";
 #else
-"VR Enhancer Mod 2 for IL2 Korea 0.1 (RELEASE).";
+"VR Enhancer Mod 2 for IL2 Korea 1.0 (RELEASE).";
 #endif
 
 #ifndef _DEBUG
@@ -186,6 +186,7 @@ static void draw_settings(reshade::api::effect_runtime* runtime)
     ImGui::Separator();
 #endif
  
+    /*
     // to be used only if 2D, otherwise technique control is to be applied
     if (g_shared_state_l.technique_enabled && !g_shared_state_l.is_VR)
     //if (g_shared_state_l.technique_enabled )
@@ -204,7 +205,7 @@ static void draw_settings(reshade::api::effect_runtime* runtime)
         reshade::log::message(reshade::log::level::info, "****** loader - change flag for technique => request save *******");
     } */
 
-
+    /*
         // handle double injection issue : if tehcnique is active for end of draw it will not be displayed into the game's render pipeline
         if (ImGui::Checkbox("Disable technique injection if effect is active (when configuring technique)", &g_shared_state_l.no_double))
         {
@@ -241,6 +242,7 @@ static void draw_settings(reshade::api::effect_runtime* runtime)
         ImGui::Text("activate the other techniques from 'home' menu for VR to see them in VR and in mirror window");
 
     }
+    */
 
     /*if (g_shared_state_l.debug_log)
     {

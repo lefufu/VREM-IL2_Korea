@@ -1,7 +1,7 @@
 
 ///////////////////////////////////////////////////////////////////////
 //
-// Reshade DCS VREM2 addon. VR Enhancer Mod for IDCS using reshade
+// Reshade IL2 Korea VREM addon. VR Enhancer Mod for IL2 KOREA using reshade
 // "hot" reload of mod possible using a Reshade addon as launcher (loaded with the game)
 // and a dll containing the mod logic itselve. Mod settings are in uniforms of a technique
 // 
@@ -90,20 +90,18 @@ static void vrem_cb_push(command_list* cmd, shader_stage stage)
 //*******************************************************************************************************
 // clear tracking flags to avoid tracking resources if push_descriptor did not detect it...
 
-static void clear_tracking_flags(command_list* cmd)
+static void clear_tracking_flags(command_list* cmd, CmdData& state)
 {
 
 	// if (a_shared.track_for_texture || a_shared.track_for_NS430 || a_shared.do_not_draw)
-	if (track_for_texture || do_not_draw)
+	if (track_for_texture || state.do_not_draw)
 	{
 #if _DEBUG_LOGS  
 		log_reset_tracking();
 #endif
 		track_for_texture = false;
+		state.do_not_draw = false;
 		//a_shared.track_for_NS430 = false;
-
-		//removed for DX12
-		// do_not_draw = false;
 	}
 
 	// shared_data.track_for_CB[DEF_UNIFORMS_CB_NB] = false;
@@ -156,13 +154,10 @@ extern "C" {
 		// log_bound_tables(dev, state);
 #endif		
 
-		process_actions_draw(commandList);
-
-		bool skip = false;
-		if (state.do_not_draw) skip = true;
+		bool skip = process_actions_draw(commandList);
 
 		// clear tracking flags
-		clear_tracking_flags(commandList);
+		clear_tracking_flags(commandList, state);
 
 #if _DEBUG_CRASH 
 		reshade::log::message(reshade::log::level::info, "***** addon - vrem_on_draw ended");
@@ -205,13 +200,10 @@ extern "C" {
 #endif		
 
 
-		process_actions_draw(commandList);
-
-		bool skip = false;
-		if (state.do_not_draw) skip = true;
+		bool skip = process_actions_draw(commandList);
 		 		
 		// clear trackign flags
-		clear_tracking_flags(commandList);
+		clear_tracking_flags(commandList, state);
 
 #if _DEBUG_CRASH 
 		reshade::log::message(reshade::log::level::info, "***** addon - vrem_on_draw_indexed ended");
@@ -242,13 +234,10 @@ extern "C" {
 
 		//if (!track_for_texture && !state.do_not_draw && !a_shared.render_technique && !state.flag_texture_dump && !state.flag_cb_dump && !state.to_process_in_draw) return false;
 
-		process_actions_draw(commandList);
+		bool skip = process_actions_draw(commandList);
 		
-		bool skip = false;
-		if (state.do_not_draw) skip = true;
-
 		// clear trackign flags
-		clear_tracking_flags(commandList);
+		clear_tracking_flags(commandList, state);
 
 #if _DEBUG_CRASH 
 		reshade::log::message(reshade::log::level::info, "***** addon - vrem_on_draw_indexed ended");
