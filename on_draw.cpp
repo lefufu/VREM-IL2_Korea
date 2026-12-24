@@ -61,10 +61,7 @@ using namespace reshade::api;
 // push the mod settings CB (root CBV) before the draw
 static void vrem_cb_push(command_list* cmd, shader_stage stage)
 {
-	CmdData* const data = cmd->get_private_data<CmdData>();
-	if (data == nullptr) return;
-	auto& st = *data;
-
+	auto& st = cmd->get_private_data<CmdData>();
 	if (!st.cb_active) return;
 
 	auto& cb = g_shared_state->VREM_cb;
@@ -113,9 +110,7 @@ static void clear_tracking_flags(command_list* cmd, CmdData& state)
 
 #ifdef _DEBUG
 	//to stop texture and buffer dump
-	CmdData* const data = cmd->get_private_data<CmdData>();
-	if (data == nullptr) return;
-	auto& st = *data;
+	auto& st = cmd->get_private_data<CmdData>();
 	// st.flag_texture_dump = false;
 	//st.flag_cb_dump = false;
 
@@ -145,9 +140,7 @@ extern "C" {
 #if _DEBUG_CRASH 
 		reshade::log::message(reshade::log::level::info, "***** addon - vrem_on_draw started");
 #endif
-		CmdData* const data = commandList->get_private_data<CmdData>();
-		if (data == nullptr) return false;
-		auto& state = *data;
+		CmdData& state = commandList->get_private_data<CmdData>();
 
 #ifdef _DEBUG
 		// render target export : a draw happened with the current render targets
@@ -198,9 +191,7 @@ extern "C" {
 #if _DEBUG_CRASH 
 		reshade::log::message(reshade::log::level::info, "***** addon - vrem_on_draw_indexed started");
 #endif
-		CmdData* const data = commandList->get_private_data<CmdData>();
-		if (data == nullptr) return false;
-		auto& state = *data;
+		CmdData& state = commandList->get_private_data<CmdData>();
 
 #ifdef _DEBUG
 		// render target export : a draw happened with the current render targets
@@ -249,9 +240,7 @@ extern "C" {
 #endif
 		
 		
-		CmdData* const data = commandList->get_private_data<CmdData>();
-		if (data == nullptr) return false;
-		auto& state = *data;
+		CmdData& state = commandList->get_private_data<CmdData>();
 
 #ifdef _DEBUG
 		// render target export : a draw happened with the current render targets

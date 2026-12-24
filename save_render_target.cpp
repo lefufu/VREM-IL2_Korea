@@ -72,7 +72,7 @@ bool save_render_target(command_list* cmd_list, uint32_t fisrthash)
     // Créer une texture staging
     resource_desc staging_desc = desc;
     staging_desc.usage = resource_usage::copy_dest;
-    staging_desc.heap = memory_heap::readback;
+    staging_desc.heap = memory_heap::gpu_to_cpu;
 
     reshade::api::resource staging_texture = {};
 

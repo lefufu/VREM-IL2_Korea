@@ -226,9 +226,9 @@ uint64_t copy_texture_from_desc(command_list* cmd_list, shader_stage stages, pip
 					stencil_desc.texture.first_layer = 0;
 					*/
 					
-					stencil_desc.texture.levels = srcv_desc.texture.levels;
+					stencil_desc.texture.level_count = srcv_desc.texture.level_count;
 					stencil_desc.texture.first_level = srcv_desc.texture.first_level;
-					stencil_desc.texture.layers = srcv_desc.texture.layers;
+					stencil_desc.texture.layer_count = srcv_desc.texture.layer_count;
 					stencil_desc.texture.first_layer = srcv_desc.texture.first_layer;
 					
 					bool stencil_status = dev->create_resource_view(

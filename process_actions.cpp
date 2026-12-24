@@ -137,8 +137,9 @@ bool process_action_bind(CmdData &cmddata, FilteredPipelineData pipe_data, comma
 
 		
 		//**************************************************
-		// if ((shader.action & action_track_RT) && a_shared.sky)
-		if ((shader.action & action_track_RT))
+		//DISABLED
+		if ((shader.action & action_track_RT) && a_shared.sky)
+		//if ((shader.action & action_track_RT))
 		{
 			//engage render target tracking
 			//if (shader.feature == Feature::GlobalpreVS)
@@ -201,10 +202,7 @@ bool process_action_bind(CmdData &cmddata, FilteredPipelineData pipe_data, comma
 
 bool process_actions_draw(command_list* commandList)
 {
-	CmdData* const data = commandList->get_private_data<CmdData>();
-	if (data == nullptr) return false;
-	auto& state = *data;
-
+	CmdData& state = commandList->get_private_data<CmdData>();
 	//display draw by default
 	bool skip_draw = false;
 

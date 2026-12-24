@@ -82,7 +82,7 @@ void save_pipeline_layout_in_list(
 
         switch (p.type) {
         case reshade::api::pipeline_layout_param_type::descriptor_table:
-        case reshade::api::pipeline_layout_param_type::descriptor_table_with_flags: {
+        case reshade::api::pipeline_layout_param_type::descriptor_table_with_static_samplers: {
 
             const uint32_t range_count = p.descriptor_table.count;
             entry.params[i].ranges.resize(range_count);

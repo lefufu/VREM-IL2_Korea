@@ -121,9 +121,7 @@ extern "C" {
 #endif
 
 		//store the current pipeline handle in the command list private data for later use in on_draw() and on_dispatch()
-		CmdData* const data = commandList->get_private_data<CmdData>();
-		if (data == nullptr) return;
-		auto& st = *data;
+		auto& st = commandList->get_private_data<CmdData>();
 
 		st.pipeline = pipe;
 		st.to_process_in_draw = false;

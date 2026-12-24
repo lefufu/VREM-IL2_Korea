@@ -166,9 +166,7 @@ void release_solid_replacement(reshade::api::device* device)
 //hunting function called when binding a pipeline
 void on_bind_pipeline_hunting(command_list* commandList, pipeline_stage stages, pipeline pipelineHandle)
 {
-	CmdData* const data = commandList->get_private_data<CmdData>();
-	if (data == nullptr) return;
-	auto& state = *data;
+		auto & state = commandList->get_private_data<CmdData>();
 	
 	state.do_not_draw = false;
 	

@@ -100,7 +100,7 @@ namespace LoadPNG
         resDesc.texture.levels = 1;
         resDesc.texture.format = reshade::api::format::r8g8b8a8_unorm;
         resDesc.texture.samples = 1;
-        resDesc.heap = reshade::api::memory_heap::default_;       // 1
+        resDesc.heap = reshade::api::memory_heap::gpu_only;       // 1
 
         resDesc.usage = reshade::api::resource_usage::shader_resource; // 192 seul
 
@@ -132,9 +132,9 @@ namespace LoadPNG
         viewDesc.type = reshade::api::resource_view_type::texture_2d;
         viewDesc.format = reshade::api::format::r8g8b8a8_unorm;
         viewDesc.texture.first_level = 0;
-        viewDesc.texture.layers = 1;
+        viewDesc.texture.level_count = 1;
         viewDesc.texture.first_layer = 0;
-        viewDesc.texture.layers = 1;
+        viewDesc.texture.layer_count = 1;
 
         if (!device->create_resource_view(
             outResource,

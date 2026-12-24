@@ -162,15 +162,15 @@ private:
 
 
         resource staging = {};
-        const resource_desc buf_desc(uint64_t(row_pitch) * desc.texture.height, memory_heap::readback, resource_usage::copy_dest);
+        const resource_desc buf_desc(uint64_t(row_pitch) * desc.texture.height, memory_heap::gpu_to_cpu, resource_usage::copy_dest);
         if (!dev->create_resource(buf_desc, nullptr, resource_usage::copy_dest, &staging)) {
             log_error_staging("export_texture");
             return false;
         }
 
-        cmd_list->barrier(texture, src_state, resource_usage::copy_source);
+        cmd_list->barrier(texture, SRC_STATE, resource_usage::copy_source);
         cmd_list->copy_texture_to_buffer(texture, 0, nullptr, staging, 0, 0, 0);
-        cmd_list->barrier(texture, resource_usage::copy_source, src_state);
+        cmd_list->barrier(texture, resource_usage::copy_source, SRC_STATE);
 
         std::lock_guard<std::mutex> lock(pending_mutex);
         pending.push_back({ staging, desc, row_pitch, frame_counter, filepath });

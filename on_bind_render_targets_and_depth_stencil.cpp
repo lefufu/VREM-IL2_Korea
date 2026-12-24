@@ -71,9 +71,7 @@ extern "C" {
 		}
 
 #endif
-		CmdData* const data = cmd_list->get_private_data<CmdData>();
-		if (data == nullptr) return;
-		auto& st = *data;
+		auto& st = cmd_list->get_private_data<CmdData>();
 
 #ifdef _DEBUG
 		// ************************************************************************************************

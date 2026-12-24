@@ -391,10 +391,10 @@ inline auto to_string(reshade::api::pipeline_layout_param_type value) {
 	switch (value) {
 	case reshade::api::pipeline_layout_param_type::push_constants:               return "push_constants";
 	case reshade::api::pipeline_layout_param_type::descriptor_table:             return "descriptor_table";
-	case reshade::api::pipeline_layout_param_type::descriptor_table_with_flags: return "descriptor_table_with_flags";
+	case reshade::api::pipeline_layout_param_type::descriptor_table_with_static_samplers: return "descriptor_table_with_static_samplers";
 	case reshade::api::pipeline_layout_param_type::push_descriptors:             return "push_descriptors";
 	case reshade::api::pipeline_layout_param_type::push_descriptors_with_ranges: return "push_descriptors_with_ranges";
-	case reshade::api::pipeline_layout_param_type::push_descriptors_with_ranges_and_flags: return "push_descriptors_with_ranges_and_flags";
+	case reshade::api::pipeline_layout_param_type::push_descriptors_with_static_samplers: return "push_descriptors_with_static_samplers";
 	default:                                                                     return "unknown";
 
 	}

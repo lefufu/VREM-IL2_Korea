@@ -69,10 +69,8 @@ void vrem_tex_bind_technique(command_list* cmd)
 	effect_runtime* runtime = g_shared_state->runtime;
 	if (runtime == nullptr) return;
 
-	const CmdData* const data = cmd->get_private_data<CmdData>();
-	if (data == nullptr) return;
-	const auto& st = *data;
-
+	const auto& st = cmd->get_private_data<CmdData>();
+	
 	resource_view views[TEXCOUNT] = {};
 	{
 		std::shared_lock lock(g_tex_mutex);
@@ -111,9 +109,7 @@ void track_root_descriptors(command_list* cmd, pipeline_layout layout, uint32_t 
 {
 	if (param_index >= ROOT_PARAM_MAX || update.count == 0 || update.descriptors == nullptr) return;
 
-	CmdData* const data = cmd->get_private_data<CmdData>();
-	if (data == nullptr) return;
-	auto& rd = data->root_desc[param_index];
+	auto& rd = cmd->get_private_data<CmdData>().root_desc[param_index];
 
 	rd.layout = layout;
 	rd.type = update.type;
@@ -135,7 +131,7 @@ static bool ensure_dummy(device* dev)
 {
 	if (g_dummy_view.handle != 0) return true;
 
-	const resource_desc d(1, 1, 1, 1, format::r8g8b8a8_unorm, 1, memory_heap::default_, resource_usage::shader_resource);
+	const resource_desc d(1, 1, 1, 1, format::r8g8b8a8_unorm, 1, memory_heap::gpu_only, resource_usage::shader_resource);
 	if (!dev->create_resource(d, nullptr, resource_usage::shader_resource, &g_dummy)) return false;
 	if (!dev->create_resource_view(g_dummy, resource_usage::shader_resource,
 		resource_view_desc(resource_view_type::texture_2d, format::r8g8b8a8_unorm, 0, 1, 0, 1), &g_dummy_view)) {
@@ -167,7 +163,7 @@ static bool ensure_copy(device* dev, command_queue* queue, resource_DS_copy& c, 
 	}
 
 	resource_desc d = src;
-	d.heap = memory_heap::default_;
+	d.heap = memory_heap::gpu_only;
 	d.usage = resource_usage::shader_resource | resource_usage::copy_dest;
 	d.flags = resource_flags::none;
 
@@ -219,8 +215,7 @@ static void copy_source(command_list* cmd, uint32_t slot, resource src, resource
 	c.last_frame = g_frame.load();
 
 	// which source feeds this slot in this pass (command list), and fallback for other command lists
-	if (CmdData* const data = cmd->get_private_data<CmdData>())
-		data->slot_src[slot] = src.handle;
+	cmd->get_private_data<CmdData>().slot_src[slot] = src.handle;
 
 	g_last_src[slot] = src.handle;
 }
@@ -250,7 +245,7 @@ static bool layout_srv_list(uint64_t layout_handle, std::vector<std::pair<uint32
 
 	for (const saved_layout_param& sp : it->second.params) {
 		if (sp.type == pipeline_layout_param_type::descriptor_table ||
-			sp.type == pipeline_layout_param_type::descriptor_table_with_flags) {
+			sp.type == pipeline_layout_param_type::descriptor_table_with_static_samplers) {
 
 			for (const saved_descriptor_range& rg : sp.ranges) {
 				if (rg.type != descriptor_type::shader_resource_view) continue;
@@ -276,9 +271,7 @@ static bool layout_srv_list(uint64_t layout_handle, std::vector<std::pair<uint32
 // In VR the bound texture differs for each eye : each pass copies its own source.
 void vrem_copy_at_draw(command_list* cmd)
 {
-	CmdData* const data = cmd->get_private_data<CmdData>();
-	if (data == nullptr) return;
-	auto& st = *data;
+	auto& st = cmd->get_private_data<CmdData>();
 
 	if (st.copy_count == 0) return;
 
@@ -354,9 +347,7 @@ void vrem_copy_at_draw(command_list* cmd)
 // called from the draw events : give the copies of the current pass to the consumer shader
 void vrem_tex_push(command_list* cmd)
 {
-	CmdData* const data = cmd->get_private_data<CmdData>();
-	if (data == nullptr) return;
-	auto& st = *data;
+		auto& st = cmd->get_private_data<CmdData>();
 
 	if (!st.tex_active) return;
 

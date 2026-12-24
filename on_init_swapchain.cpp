@@ -67,7 +67,7 @@ extern "C" {
 
 
 	//*******************************************************************************
-	VREM_EXPORT void vrem_on_init_swapchain(swapchain* swapchain, bool resize) {
+	VREM_EXPORT void vrem_on_init_swapchain(swapchain* swapchain) {
 
 #if _DEBUG_LOGS
 		log_init_swapchain(swapchain);

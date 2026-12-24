@@ -107,9 +107,7 @@ extern "C" {
 		// too verbose
 		//log_reset_command_list(cmd_list);
 #endif
-		CmdData* const data = cmd_list->get_private_data<CmdData>();
-		if (data == nullptr) return;
-		auto& st = *data;
+		auto& st = cmd_list->get_private_data<CmdData>();
 		st = CmdData{};
 	}
 #ifdef _DEBUG

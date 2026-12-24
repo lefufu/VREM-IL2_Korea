@@ -674,8 +674,8 @@ inline  std::unordered_map<uint32_t, Shader_Definition> shader_by_hash =
 	{ 0x1b0972e3 , Shader_Definition(action_track_RT , Feature::GlobalpreVS , L"", 0, {SET_TECHNIQUE}) },
 #if _DEBUG
 	//global PS, to use for setting eye, request technique injection and debug output
-	//{ 0x8393f5c, Shader_Definition(action_log | action_replace | action_injectText | action_inject_settings| action_renderTechnique, Feature::GlobalPS , L"global_PS.cso", 0, {SET_DEFAULT}) },
-	{ 0x8393f5c, Shader_Definition(action_log | action_injectText | action_inject_settings | action_renderTechnique, Feature::GlobalPS , L"", 0, {SET_DEFAULT}) },
+	{ 0x8393f5c, Shader_Definition(action_log | action_replace | action_injectText | action_inject_settings| action_renderTechnique, Feature::GlobalPS , L"global_PS.cso", 0, {SET_DEFAULT}) },
+	//{ 0x8393f5c, Shader_Definition(action_log | action_injectText | action_inject_settings | action_renderTechnique, Feature::GlobalPS , L"", 0, {SET_DEFAULT}) },
 #else
 	{ 0x8393f5c, Shader_Definition(action_log | action_injectText | action_inject_settings | action_renderTechnique, Feature::GlobalPS , L"", 0, {SET_DEFAULT}) },
 #endif

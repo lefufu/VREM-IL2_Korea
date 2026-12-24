@@ -67,7 +67,7 @@ static uint32_t layout_cost(uint32_t count, const pipeline_layout_param* p)
         case pipeline_layout_param_type::push_constants:
             cost += p[i].push_constants.count; break;
         case pipeline_layout_param_type::descriptor_table:
-        case pipeline_layout_param_type::descriptor_table_with_flags:
+        case pipeline_layout_param_type::descriptor_table_with_static_samplers:
             cost += 1; break;
         default:
             cost += 2; break;

@@ -325,9 +325,7 @@ void render_technique(short int display_to_use, command_list* cmd_list) {
 
     
 
-    CmdData* const data = cmd_list->get_private_data<CmdData>();
-    if (data == nullptr) return;
-    auto& st = *data;
+    auto& st = cmd_list->get_private_data<CmdData>();
 
    
     if (st.last_RTV_saved.copied)
@@ -375,7 +373,7 @@ void render_technique(short int display_to_use, command_list* cmd_list) {
 					if (g_shared_state->technique_vector[i].reshade_technique_status)
                     {
 						//DISABLED
-                        /*
+                        
                         
                         //update uniform to define VREM technique rendering
                         effect_uniform_variable unif_tech_display = {};
@@ -406,14 +404,14 @@ void render_technique(short int display_to_use, command_list* cmd_list) {
                             }
                     
                         }
-                        */
+                        
 
                         if (a_shared.cb_inject_values.max_display == 2 && a_shared.count_display == 1)
 						//if (1 == 1) //DISABLED
                         {
 							// 2 display : 1st eye of VR mode => each tehcnique to be rendered twice, once for each eye
 							//DISABLED
-                            //g_shared_state->runtime->set_uniform_value_float(unif_tech_display, 1.0);
+                             //g_shared_state->runtime->set_uniform_value_float(unif_tech_display, 1.0);
                              g_shared_state->runtime->render_technique(g_shared_state->technique_vector[i].technique, cmd_list, st.last_RTV_saved.RV, st.last_RTV_saved.RV);
                             //g_shared_state->runtime->render_technique(g_shared_state->technique_vector[i].technique, cmd_list, a_shared.last_RTV_saved.RV, a_shared.last_RTV_saved.RV);
                             render_effect = false;
@@ -445,7 +443,7 @@ void render_technique(short int display_to_use, command_list* cmd_list) {
 
                    //set uniform UNIF_TECH_DISPLAY to have VREM technique rendering only in cockpit view
                    //DISABLED
-                    /*
+                    
                     for (int i = 0; i < g_shared_state->technique_vector.size(); ++i)
                     {
                         if (g_shared_state->technique_vector[i].reshade_technique_status)
@@ -459,7 +457,7 @@ void render_technique(short int display_to_use, command_list* cmd_list) {
                             }
                         }
                     }
-                    */
+                   
                     g_shared_state->runtime->render_effects(cmd_list, st.last_RTV_saved.RV, st.last_RTV_saved.RV);
                     //g_shared_state->runtime->render_effects(cmd_list, a_shared.last_RTV_saved.RV, a_shared.last_RTV_saved.RV);
 
@@ -470,7 +468,7 @@ void render_technique(short int display_to_use, command_list* cmd_list) {
                         reshade::log::message(reshade::log::level::info, s.str().c_str());
                     }
                     //DISABLED
-                    /*
+                   
 					//reset uniform UNIF_TECH_DISPLAY
                     for (int i = 0; i < g_shared_state->technique_vector.size(); ++i)
                     {
@@ -485,7 +483,7 @@ void render_technique(short int display_to_use, command_list* cmd_list) {
                             }
 					    }
                     }
-                    */
+                    
                 }
 
             }

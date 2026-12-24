@@ -67,9 +67,7 @@ void dump_text_cb(command_list* cmd_list, shader_stage stages, pipeline_layout l
 
 	}
 
-	CmdData* const data = cmd_list->get_private_data<CmdData>();
-	if (data == nullptr) return;
-	auto& state = *data;
+	auto& state = cmd_list->get_private_data<CmdData>();
 
 	//export textures for hunting if requested
 	if (flag_capture && state.flag_texture_dump && g_shared_state->save_texture_flag && update.type == descriptor_type::shader_resource_view)
@@ -153,9 +151,7 @@ extern "C" {
 #endif
 
 		// to limit processing only when a tracking is setup 
-		CmdData* const data = cmd_list->get_private_data<CmdData>();
-		if (data == nullptr) return;
-		auto& st = *data;
+		auto& st = cmd_list->get_private_data<CmdData>();
 
 
 		// if ( !track_for_texture && !a_shared.render_technique && (((a_shared.cb_inject_values.hazeReduction == 1.0 && a_shared.cb_inject_values.gCockpitIBL == 1.0) && a_shared.VREM_setting[SET_MISC]) || !a_shared.VREM_setting[SET_MISC]) )

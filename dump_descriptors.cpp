@@ -66,9 +66,7 @@ static ConstantBufferExporter g_cb_exporter;
 // find the descriptor bound to a register by the descriptor tables or the root descriptors
 bool find_bound_descriptor(command_list* cmd, descriptor_type type, uint32_t reg, uint32_t space, tracked_descriptor& out)
 {
-	CmdData* const data = cmd->get_private_data<CmdData>();
-	if (data == nullptr) return false;
-	auto& st = *data;
+	auto& st = cmd->get_private_data<CmdData>();
 
 	device* dev = cmd->get_device();
 	auto& vp = g_shared_state->VREM_pipelines;
@@ -96,7 +94,7 @@ bool find_bound_descriptor(command_list* cmd, descriptor_type type, uint32_t reg
 		for (uint32_t p = 0; p < st.table_count && p < params.size(); ++p) {
 			const saved_layout_param& sp = params[p];
 			if (sp.type != pipeline_layout_param_type::descriptor_table &&
-				sp.type != pipeline_layout_param_type::descriptor_table_with_flags) continue;
+				sp.type != pipeline_layout_param_type::descriptor_table_with_static_samplers) continue;
 
 			if (st.tables[p].handle == 0) continue;
 
@@ -147,9 +145,7 @@ bool find_bound_descriptor(command_list* cmd, descriptor_type type, uint32_t reg
 // same table -> (heap, offset) -> tracked descriptor resolution as log_bound_tables()
 void dump_bound_descriptors(command_list* cmd)
 {
-	CmdData* const data = cmd->get_private_data<CmdData>();
-	if (data == nullptr) return;
-	auto& st = *data;
+	auto& st = cmd->get_private_data<CmdData>();
 
 	const bool want_tex = st.flag_texture_dump && g_shared_state->save_texture_flag;
 	const bool want_cb = st.flag_cb_dump && g_shared_state->save_cb_flag;
@@ -186,7 +182,7 @@ void dump_bound_descriptors(command_list* cmd)
 
 			const saved_layout_param& sp = params[p];
 			if (sp.type != pipeline_layout_param_type::descriptor_table &&
-				sp.type != pipeline_layout_param_type::descriptor_table_with_flags) continue;
+				sp.type != pipeline_layout_param_type::descriptor_table_with_static_samplers) continue;
 
 			if (st.tables[p].handle == 0) continue;
 
