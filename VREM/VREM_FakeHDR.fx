@@ -48,7 +48,12 @@ float3 HDRPass(float4 vpos : SV_Position, float2 texcoord : TexCoord) : SV_Targe
 {
 	float3 color = tex2D(ReShade::BackBuffer, texcoord).rgb;
 	
+
 	// change for VREM 
+	
+	// do not engage technique if not in cockpit view
+	if (unif_tech_display == 0) 			return color;
+	
 	float4 mask = tex2Dlod(StencilBuffer, float4(texcoord, 0, 0));
 	float4 depth = tex2Dlod(DepthBuffer, float4(texcoord, 0, 0));
 	int area = mak_value(mask, depth);

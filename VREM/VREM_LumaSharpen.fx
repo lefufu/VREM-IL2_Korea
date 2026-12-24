@@ -90,6 +90,9 @@ float3 LumaSharpenPass(float4 position : SV_Position, float2 tex : TEXCOORD) : S
 	// -- Get the original pixel --
 	float3 ori = tex2D(ReShade::BackBuffer, tex).rgb; // ori = original pixel
 	// change for VREM 
+	// do not engage technique if not in cockpit view
+	if (unif_tech_display == 0) 			return ori;
+	
 	float4 mask = tex2Dlod(StencilBuffer, float4(tex, 0, 0));
 	float4 depth = tex2Dlod(DepthBuffer, float4(tex, 0, 0));
 	int area = mak_value(mask, depth);

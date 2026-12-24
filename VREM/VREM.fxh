@@ -34,36 +34,6 @@ int mak_value(float4 mask, float4 depth)
     //aiframe
     int value = 0;
 
-/*
-    if (mask.y > 0.1 && mask.y <= 0.4 && mask.w == 0)
-    {
-        value = AIRFRAME;	
-        if (depth.x < 0.001)
-            value = PLANE;
-    } 
-    // cockpit
-    else  if (mask.y > 0.4 && mask.w == 0 && mask.z < 0.9)
-        value = COCKPIT;
-    // sky
-    else if (mask.x == 0 && mask.y == 0 && mask.z == 0 && mask.w == 0)
-    {
-        value = SKY;
-        //P38 mirror on engine 
-        //if (depth.x > 0.008)
-        //    value = AIRFRAME;
-    }
-    //water 
-    else if (mask.y > 0 && mask.w == 1.0)
-        value = WATER;
-    else
-        //ground
-       value = GROUND;
-
-    // cockpit mirror
-	//if (depth.x > 0.015)
-	if (depth.x > 0.09)
-        value = COCKPIT;
-*/
     if (mask.w == 0 && depth.x == 0)
         value = SKY;	
     // 

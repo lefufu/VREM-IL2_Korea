@@ -47,9 +47,25 @@ uniform float EdgeThresholdDepth < __UNIFORM_SLIDER_FLOAT1
 	ui_tooltip = "The minimum amount of local contrast required to apply algorithm.";
 > = 0.125;
 
+uniform int ObjectAAMode <
+	ui_type = "combo";
+	ui_items =
+		"FXAA on objects/planes\0"
+		"No FXAA on objects/planes for sky only\0"
+		"No FXAA on objects/planes\0";
+	ui_label = "FXAA around objects";
+	ui_tooltip = "Deactivate FXAA around objects and planes";
+> = 0;
+
+uniform int ObjectAARadius < __UNIFORM_SLIDER_INT1
+	ui_min = 1; ui_max = 4;
+	ui_label = "Protection radius for objects";
+	ui_tooltip = "radius in pixel of area without FXAA around objetcs ";
+> = 2;
+
 uniform bool DebugEdges <
     ui_label = "debug : display FXAA areas";
-    ui_tooltip = "Red : area driven by depth, Blue: area driven by Luma";
+    ui_tooltip = "Red : area driven by depth, Blue: area driven by Luma, Green: excluded around objects";
 > = false;
 
 //------------------------------ Non-GUI-settings -------------------------------------------------
@@ -244,11 +260,49 @@ bool IsPlaneFar(float2 texcoord)
     return false;
 }
 
+int AreaAt(float2 texcoord)
+{
+	return mak_value(tex2Dlod(StencilBuffer, float4(texcoord, 0, 0)),
+	                 tex2Dlod(DepthBuffer,   float4(texcoord, 0, 0)));
+}
+
+// true if FXAA must be skipped on this pixel because of a nearby object
+bool SkipObjectAA(float2 texcoord)
+{
+	if (ObjectAAMode == 0) return false;
+
+	// keep FXAA on cockpit and own airframe, even if an object is right behind
+	int center = AreaAt(texcoord);
+	if (center == COCKPIT || center == AIRFRAME) return false;
+
+	bool hasObject = false;
+	bool hasSky = false;
+
+	for (int x = -ObjectAARadius; x <= ObjectAARadius; x++)
+	{
+		for (int y = -ObjectAARadius; y <= ObjectAARadius; y++)
+		{
+			int area = AreaAt(texcoord + float2(x * BUFFER_RCP_WIDTH, y * BUFFER_RCP_HEIGHT));
+			hasObject = hasObject || (area == OBJECT);
+			hasSky = hasSky || (area == SKY);
+		}
+	}
+
+	// mode 1 : object AND sky in the neighbourhood ; mode 2 : object is enough
+	return hasObject && (ObjectAAMode == 2 || hasSky);
+}
+
 float4 FXAAPixelShader(float4 vpos : SV_Position, float2 texcoord : TEXCOORD) : SV_Target
 {
 	
 	float4 original = tex2D(FXAATexture, texcoord);
 	float4 fxaa = original;
+	
+	// do not engage technique if not in cockpit view
+	if (unif_tech_display == 0) 			return original;
+
+	if (SkipObjectAA(texcoord))
+		return DebugEdges ? float4(0.0, 1.0, 0.0, 1.0) : original;
 
 	float4 depth = tex2Dlod(DepthBuffer, float4(texcoord, 0, 0));
     bool depth_edge = UseDepthEdges && IsDepthEdge(texcoord);
