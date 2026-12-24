@@ -185,7 +185,7 @@ struct technique_trace {
     effect_technique technique;
     std::string name;
     std::string eff_name;
-    bool VR_technique_status;
+    // bool VR_technique_status;
 	bool reshade_technique_status;
     std::vector<uniform_mapping> uniform;
     int quad_view_target; // 0 : all, 1 Outer, 2 Innner

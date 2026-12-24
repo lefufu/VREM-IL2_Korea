@@ -59,7 +59,8 @@ void vrem_ensure_cb_buffer(device* dev)
     std::unique_lock lock(cb.mutex);
     if (cb.ptr) return;
 
-    resource_desc desc(BUFFER_SIZE, memory_heap::cpu_to_gpu, resource_usage::constant_buffer);
+    resource_desc desc(BUFFER_SIZE, memory_heap::upload, resource_usage::constant_buffer);
+
     if (!dev->create_resource(desc, nullptr, resource_usage::cpu_access, &cb.buf)) {
         reshade::log::message(reshade::log::level::info, "addon - ensure_cb_buffer : create_resource ECHEC; ");
         return;
@@ -142,8 +143,9 @@ void vrem_cb_prepare(CmdData& data, pipeline_layout layout, uint32_t action)
 
 void vrem_cb_push(command_list* cmd, shader_stage stage)
 {
-    auto& data = cmd->get_private_data<CmdData>();
-    if (!data.cb_active) return;
+    CmdData* const cmd_data = cmd->get_private_data<CmdData>();
+    if (cmd_data == nullptr || !cmd_data->cb_active) return;
+    auto& data = *cmd_data;
 
     auto& cb = g_shared_state->VREM_cb;
     if (!cb.ptr) return;

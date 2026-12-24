@@ -395,10 +395,10 @@ static void on_reshade_overlay(effect_runtime* runtime) {
     }
 }
 
-static void on_init_swapchain(swapchain* swapchain) {
+static void on_init_swapchain(swapchain* swapchain, bool resize) {
     if (g_reloader && g_reloader->get_functions().on_init_swapchain) {
-        typedef void (*Func)(reshade::api::swapchain*);
-        ((Func)g_reloader->get_functions().on_init_swapchain)(swapchain);
+        typedef void (*Func)(reshade::api::swapchain*, bool);
+        ((Func)g_reloader->get_functions().on_init_swapchain)(swapchain, resize);
     }
 }
 
@@ -437,10 +437,10 @@ static void on_destroy_device(device* device) {
     }
 }
 
-static void on_bind_descriptor_tables(command_list* cmd_list, shader_stage stages,pipeline_layout layout, uint32_t first,    uint32_t count, const descriptor_table* tables) {
+static void on_bind_descriptor_tables(command_list* cmd_list, shader_stage stages,pipeline_layout layout, uint32_t first,    uint32_t count, const descriptor_table* tables, uint32_t dynamic_offset_count, const uint32_t* dynamic_offsets) {
     if (g_reloader && g_reloader->get_functions().on_bind_descriptor_tables) {
-        typedef void (*Func)(reshade::api::command_list*, shader_stage, pipeline_layout, uint32_t, uint32_t, const descriptor_table*);
-        ((Func)g_reloader->get_functions().on_bind_descriptor_tables)(cmd_list, stages, layout, first, count, tables);
+        typedef void (*Func)(reshade::api::command_list*, shader_stage, pipeline_layout, uint32_t, uint32_t, const descriptor_table*, uint32_t, const uint32_t*);
+        ((Func)g_reloader->get_functions().on_bind_descriptor_tables)(cmd_list, stages, layout, first, count, tables, dynamic_offset_count, dynamic_offsets);
     }
 }
 
@@ -475,13 +475,13 @@ extern void vrem_on_push_descriptors(command_list* cmd_list, shader_stage stages
 extern void vrem_on_reshade_reloaded_effects(effect_runtime* runtime);
 extern void vrem_on_reshade_begin_effects(effect_runtime* runtime, command_list* cmd_list, resource_view rtv, resource_view rtv_srgb);
 extern void vrem_on_reshade_overlay(effect_runtime* runtime);
-extern void vrem_on_init_swapchain(swapchain* swapchain);
+extern void vrem_on_init_swapchain(swapchain* swapchain, bool resize);
 extern void vrem_on_init_command_list(command_list* cmd_list);
 extern void vrem_on_destroy_command_list(command_list* cmd_list);
 extern void vrem_on_reset_command_list(command_list* cmd_list);
 extern void vrem_on_init_device(device* device);
 extern void vrem_on_destroy_device(device* device);
-extern void vrem_on_bind_descriptor_tables(command_list* cmd_list, shader_stage stages, pipeline_layout layout, uint32_t first, uint32_t count, const descriptor_table* tables);
+extern void vrem_on_bind_descriptor_tables(command_list* cmd_list, shader_stage stages, pipeline_layout layout, uint32_t first, uint32_t count, const descriptor_table* tables, uint32_t dynamic_offset_count, const uint32_t* dynamic_offsets);
 extern bool vrem_on_update_descriptor_tables(device* device, uint32_t count, const descriptor_table_update* updates);
 extern bool vrem_on_copy_descriptor_tables(device* device, uint32_t count, const descriptor_table_copy* copies);
 #endif

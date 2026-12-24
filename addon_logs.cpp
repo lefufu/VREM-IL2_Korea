@@ -251,7 +251,7 @@ void log_pipeline_layout_mapping(reshade::api::pipeline_layout layout) {
 			// uniforme sur p.ranges (qui reste vide et ne loguait donc rien pour ces 2 cas).
 			switch (p.type) {
 			case reshade::api::pipeline_layout_param_type::descriptor_table:
-			case reshade::api::pipeline_layout_param_type::descriptor_table_with_static_samplers: {
+			case reshade::api::pipeline_layout_param_type::descriptor_table_with_flags: {
 				if (p.ranges.empty()) {
 					s << "     param[" << i << "] : descriptor_table (0 range ?); ";
 					reshade::log::message(reshade::log::level::info, s.str().c_str());
@@ -291,7 +291,7 @@ void log_pipeline_layout_mapping(reshade::api::pipeline_layout layout) {
 				break;
 			}
 
-			case reshade::api::pipeline_layout_param_type::push_descriptors_with_static_samplers: {
+			case reshade::api::pipeline_layout_param_type::push_descriptors_with_ranges_and_flags: {
 				s << "     param[" << i << "] : push_descriptors_with_static_samplers type=" << to_string(p.push_descriptors.type)
 					<< " reg=" << p.push_descriptors.dx_register_index
 					<< " space=" << p.push_descriptors.dx_register_space << " visibility=" << to_string(p.push_descriptors.visibility) << "; ";
@@ -535,7 +535,7 @@ void log_increase_count_display()
 	if (g_shared_state->debug_log && flag_capture)
 	{
 		std::stringstream s;
-		s << "addon - on_bind_pipeline : update draw count : " << a_shared.count_display << ", cockpit mode = " << a_shared.sky << ";";
+		s << "addon - on_bind_pipeline : update draw count : " << a_shared.count_display << ", sky mode = " << a_shared.sky << ";";
 		reshade::log::message(reshade::log::level::info, s.str().c_str());
 	}
 }
@@ -808,7 +808,10 @@ void log_reset_tracking()
 
 void log_ondraw(uint32_t vertex_count, uint32_t instance_count, uint32_t first_vertex, uint32_t first_instance, command_list* commandList)
 {
-	CmdData& state = commandList->get_private_data<CmdData>();
+	CmdData* const data = commandList->get_private_data<CmdData>();
+	if (data == nullptr) return;
+	auto& state = *data;
+
 	//if ((g_shared_state->debug_log && flag_capture && (track_for_texture || a_shared.render_technique || g_shared_state->shader_hunter || state.current_action!=action_null)))
 	if (g_shared_state->debug_log && flag_capture)
 	{
@@ -844,7 +847,9 @@ void log_ondraw(uint32_t vertex_count, uint32_t instance_count, uint32_t first_v
 
 void log_on_draw_indexed(uint32_t index_count, uint32_t instance_count, uint32_t first_index, int32_t vertex_offset, uint32_t first_instance, command_list* commandList)
 {
-	CmdData& state = commandList->get_private_data<CmdData>();
+	CmdData* const data = commandList->get_private_data<CmdData>();
+	if (data == nullptr) return;
+	auto& state = *data;
 
 	//if ((g_shared_state->debug_log && flag_capture && (track_for_texture || a_shared.render_technique || g_shared_state->shader_hunter || state.current_action != action_null)))
 	if (g_shared_state->debug_log && flag_capture)
@@ -876,7 +881,9 @@ void log_on_draw_indexed(uint32_t index_count, uint32_t instance_count, uint32_t
 void log_on_drawOrDispatch_indirect(indirect_command type, resource buffer, uint64_t offset, uint32_t draw_count, uint32_t stride, command_list* commandList)
 {
 	
-	CmdData& state = commandList->get_private_data<CmdData>();
+	CmdData* const data = commandList->get_private_data<CmdData>();
+	if (data == nullptr) return;
+	auto& state = *data;
 
 	//if ((g_shared_state->debug_log && flag_capture && (track_for_texture || a_shared.render_technique || g_shared_state->shader_hunter || state.current_action != action_null)))
 	if (g_shared_state->debug_log && flag_capture) 
@@ -1342,7 +1349,7 @@ void log_exported_texture(std::string text_path, device* dev, resource tex, reso
 		//A finir !
 		reshade::api::resource_view_desc view_desc = dev->get_resource_view_desc(srv);
 
-		s << "addon - resource view format =" << to_string(view_desc.format) << ", first_mip =" << view_desc.texture.first_level << ", mip_count =" << view_desc.texture.level_count << ", first_layer =" << view_desc.texture.first_layer << ", layer_count =" << view_desc.texture.layer_count << ";";
+		s << "addon - resource view format =" << to_string(view_desc.format) << ", first_mip =" << view_desc.texture.first_level << ", mip_count =" << view_desc.texture.levels << ", first_layer =" << view_desc.texture.first_layer << ", layer_count =" << view_desc.texture.layers << ";";
 		reshade::log::message(reshade::log::level::info, s.str().c_str());
 		s.str("");
 		s.clear();
@@ -1627,7 +1634,7 @@ void log_bound_tables(reshade::api::device* dev, const CmdData& st)
 		const saved_layout_param& sp = params[p];
 
 		if (sp.type != pipeline_layout_param_type::descriptor_table &&
-			sp.type != pipeline_layout_param_type::descriptor_table_with_static_samplers)
+			sp.type != pipeline_layout_param_type::descriptor_table_with_flags)
 			continue;
 
 		// GARDE 1 : parametre jamais lie (ou pseudo-parametre de static samplers)

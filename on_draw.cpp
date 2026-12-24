@@ -61,7 +61,10 @@ using namespace reshade::api;
 // push the mod settings CB (root CBV) before the draw
 static void vrem_cb_push(command_list* cmd, shader_stage stage)
 {
-	auto& st = cmd->get_private_data<CmdData>();
+	CmdData* const data = cmd->get_private_data<CmdData>();
+	if (data == nullptr) return;
+	auto& st = *data;
+
 	if (!st.cb_active) return;
 
 	auto& cb = g_shared_state->VREM_cb;
@@ -110,7 +113,9 @@ static void clear_tracking_flags(command_list* cmd, CmdData& state)
 
 #ifdef _DEBUG
 	//to stop texture and buffer dump
-	auto& st = cmd->get_private_data<CmdData>();
+	CmdData* const data = cmd->get_private_data<CmdData>();
+	if (data == nullptr) return;
+	auto& st = *data;
 	// st.flag_texture_dump = false;
 	//st.flag_cb_dump = false;
 
@@ -140,7 +145,18 @@ extern "C" {
 #if _DEBUG_CRASH 
 		reshade::log::message(reshade::log::level::info, "***** addon - vrem_on_draw started");
 #endif
-		CmdData& state = commandList->get_private_data<CmdData>();
+		CmdData* const data = commandList->get_private_data<CmdData>();
+		if (data == nullptr) return false;
+		auto& state = *data;
+
+#ifdef _DEBUG
+		// render target export : a draw happened with the current render targets
+		if (g_shared_state->save_rt_flag && flag_capture)
+		{
+			state.rt_drawn = true;
+			state.rt_last_pipeline = state.pipeline.handle;   // pipeline (VS + PS) of the last draw
+		}
+#endif
 		if (!g_shared_state->shader_hunter && !state.flag_cb_dump && !state.flag_texture_dump && !state.to_process_in_draw) return false;
 		//if (!track_for_texture && !state.do_not_draw && !a_shared.render_technique && !state.flag_texture_dump && !state.flag_cb_dump && !state.to_process_in_draw &&!g_shared_state->shader_hunter) return false;
 
@@ -182,7 +198,18 @@ extern "C" {
 #if _DEBUG_CRASH 
 		reshade::log::message(reshade::log::level::info, "***** addon - vrem_on_draw_indexed started");
 #endif
-		CmdData& state = commandList->get_private_data<CmdData>();
+		CmdData* const data = commandList->get_private_data<CmdData>();
+		if (data == nullptr) return false;
+		auto& state = *data;
+
+#ifdef _DEBUG
+		// render target export : a draw happened with the current render targets
+		if (g_shared_state->save_rt_flag && flag_capture)
+		{
+			state.rt_drawn = true;
+			state.rt_last_pipeline = state.pipeline.handle;   // pipeline (VS + PS) of the last draw
+		}
+#endif
 		if (!g_shared_state->shader_hunter && !state.flag_cb_dump && !state.flag_texture_dump && !state.to_process_in_draw) return false;
 
 		//if (!track_for_texture && !state.do_not_draw && !a_shared.render_technique && !state.flag_texture_dump && !state.flag_cb_dump && !state.to_process_in_draw && !g_shared_state->shader_hunter) return false;
@@ -222,7 +249,18 @@ extern "C" {
 #endif
 		
 		
-		CmdData& state = commandList->get_private_data<CmdData>();
+		CmdData* const data = commandList->get_private_data<CmdData>();
+		if (data == nullptr) return false;
+		auto& state = *data;
+
+#ifdef _DEBUG
+		// render target export : a draw happened with the current render targets
+		if (g_shared_state->save_rt_flag && flag_capture)
+		{
+			state.rt_drawn = true;
+			state.rt_last_pipeline = state.pipeline.handle;   // pipeline (VS + PS) of the last draw
+		}
+#endif
 		if (!g_shared_state->shader_hunter && !state.flag_cb_dump && !state.flag_texture_dump && !state.to_process_in_draw) return false;
 #if _DEBUG_LOGS
 		// log

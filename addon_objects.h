@@ -200,7 +200,7 @@ enum class Feature : uint32_t
 	// cockpit PS to allow technique injection
 	CockpitPS = 8,
 	// haze control & flag MSAA
-	HazeMSAA2x = 9,
+	CloudPS = 9,
 	// remove A10C instrument reflect
 	NoReflect = 11,
 	// NS430 
@@ -239,7 +239,7 @@ inline std::unordered_map<Feature, std::string> debug_feature_name = {
 	{Feature::VRMode, "VRMode"},
 	{Feature::GlobalpreVS, "GlobalpreVS"},
 	{Feature::CockpitPS, "CockpitPS"},
-	{Feature::HazeMSAA2x, "HazeMSAA2x"},
+	{Feature::CloudPS, "CloudPS"},
 	{Feature::NoReflect, "NoReflect"},
 	{Feature::NS430, "NS430"},
 	{Feature::NVG, "NVG"},
@@ -391,6 +391,14 @@ struct __declspec(uuid("13A636BD-08E1-4A42-BFD4-E7102EE0E6E0"))
 	bool injectRT_in_next_bindRT = false;
 	// RT saved
 	saved_RenderTargetView last_RTV_saved;
+
+	// debug : export of all render targets (independent of shader actions)
+	static constexpr uint32_t RT_EXPORT_MAX = 8;
+	reshade::api::resource_view rt_cur[RT_EXPORT_MAX] = {};   // render targets currently bound
+	uint32_t rt_cur_count = 0;
+	bool     rt_drawn = false;                                // at least one draw since the last bind
+	uint64_t rt_last_pipeline = 0;                            // pipeline (VS + PS) of the last draw with these render targets
+	// !!! rt_cur_count, rt_drawn and rt_last_pipeline must be reset when the command list is reset !!!
 };
 
 
@@ -592,6 +600,9 @@ struct __declspec(uuid("6598CABA-191D-4E3C-8D3E-F61427F2BA51")) addon_shared
 	bool sky = false;
 	//bool inCockpit = false;
 
+	//bool trackRT = false;
+	//saved_RenderTargetView last_RTV_saved;
+
 };
 
 struct FilteredPipelineData {
@@ -647,6 +658,7 @@ inline uint64_t current_RTV_handle = 0;
 inline  std::unordered_map<uint32_t, Shader_Definition> shader_by_hash =
 {
 	
+	//before test
 	//sky VS to get cockpit mode
 	{ 0xe74f36ac, Shader_Definition(action_log, Feature::SkyVS , L"", 0, {SET_DEFAULT}) },
 	
@@ -662,7 +674,46 @@ inline  std::unordered_map<uint32_t, Shader_Definition> shader_by_hash =
 	{ 0x1b0972e3 , Shader_Definition(action_track_RT , Feature::GlobalpreVS , L"", 0, {SET_TECHNIQUE}) },
 #if _DEBUG
 	//global PS, to use for setting eye, request technique injection and debug output
-	{ 0x8393f5c, Shader_Definition(action_log | action_replace | action_injectText | action_inject_settings| action_renderTechnique, Feature::GlobalPS , L"global_PS.cso", 0, {SET_DEFAULT}) },
+	//{ 0x8393f5c, Shader_Definition(action_log | action_replace | action_injectText | action_inject_settings| action_renderTechnique, Feature::GlobalPS , L"global_PS.cso", 0, {SET_DEFAULT}) },
+	{ 0x8393f5c, Shader_Definition(action_log | action_injectText | action_inject_settings | action_renderTechnique, Feature::GlobalPS , L"", 0, {SET_DEFAULT}) },
+#else
+	{ 0x8393f5c, Shader_Definition(action_log | action_injectText | action_inject_settings | action_renderTechnique, Feature::GlobalPS , L"", 0, {SET_DEFAULT}) },
+#endif
+
+	//sight PS
+	{ 0xe91e9d20, Shader_Definition(action_log | action_replace | action_inject_settings, Feature::Sight , L"sight_PS.cso", 0, {SET_SIGHT}) },
+	//{ 0xe91e9d20, Shader_Definition(action_log, Feature::Sight , L"", 0, {SET_SIGHT}) },
+
+	//marker PS
+	// // { 0x14ac74c1, Shader_Definition(action_replace | action_injectText | action_inject_settings, Feature::Markers , L"markers_PS.cso", 0, {SET_MASKING}) },
+	{ 0x14ac74c1, Shader_Definition( action_injectText | action_inject_settings, Feature::Markers , L"", 0, {SET_MASKING}) },
+
+
+	// test external
+	//{ 0x7828350d, Shader_Definition(action_log | action_dump, Feature::Testing , L"", 0, {SET_DEFAULT}) },
+	// 
+	// { 0xbaf52bc8, Shader_Definition(action_log | action_replace | action_inject_settings | action_dump, Feature::GUI, L"hangar_test_PS.cso", 0, {SET_DEFAULT}) },
+	
+	/*
+	//sky VS to get cockpit mode
+{ 0xe74f36ac, Shader_Definition(action_log | action_renderTechnique, Feature::SkyVS , L"", 0, {SET_DEFAULT}) },
+
+{ 0x5d2a3ef6, Shader_Definition(action_log | action_track_RT, Feature::CloudPS , L"", 0, {SET_DEFAULT}) },
+
+//cockpit PS to allow technique injection
+{ 0xec23321c, Shader_Definition(action_log, Feature::CockpitPS , L"", 0, {SET_DEFAULT}) },
+
+
+//illum to get stencil
+// VS
+{ 0x2f94c836, Shader_Definition(action_log | action_get_text, Feature::GUI, L"", 0, {SET_MASKING, SET_TECHNIQUE}, { {-8, 0}, {-6, 1} }) },
+
+// VS just before first global PS, to use for getting render target
+// { 0x1b0972e3 , Shader_Definition(action_track_RT , Feature::GlobalpreVS , L"", 0, {SET_TECHNIQUE}) },
+
+#if _DEBUG
+//global PS, to use for setting eye, request technique injection and debug output
+{ 0x8393f5c, Shader_Definition(action_log | action_replace | action_injectText | action_inject_settings , Feature::GlobalPS , L"global_PS.cso", 0, {SET_DEFAULT}) },
 #else
 	{ 0x8393f5c, Shader_Definition(action_log | action_injectText | action_inject_settings | action_renderTechnique, Feature::GlobalPS , L"", 0, {SET_DEFAULT}) },
 #endif
@@ -673,12 +724,7 @@ inline  std::unordered_map<uint32_t, Shader_Definition> shader_by_hash =
 
 	//marker PS
 	{ 0x14ac74c1, Shader_Definition(action_replace | action_injectText | action_inject_settings, Feature::Markers , L"markers_PS.cso", 0, {SET_MASKING}) },
-
-
-	// test external
-	//{ 0x7828350d, Shader_Definition(action_log | action_dump, Feature::Testing , L"", 0, {SET_DEFAULT}) },
-	// 
-	// { 0xbaf52bc8, Shader_Definition(action_log | action_replace | action_inject_settings | action_dump, Feature::GUI, L"hangar_test_PS.cso", 0, {SET_DEFAULT}) },
+	*/
 
 };
 

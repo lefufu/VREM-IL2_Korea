@@ -121,7 +121,10 @@ extern "C" {
 #endif
 
 		//store the current pipeline handle in the command list private data for later use in on_draw() and on_dispatch()
-		auto& st = commandList->get_private_data<CmdData>();
+		CmdData* const data = commandList->get_private_data<CmdData>();
+		if (data == nullptr) return;
+		auto& st = *data;
+
 		st.pipeline = pipe;
 		st.to_process_in_draw = false;
 		st.cb_active = false;               // reset : otherwise the previous pipeline's state would be kept
@@ -150,9 +153,11 @@ extern "C" {
 		st.to_process_in_draw = process_action_bind(st, it->second, commandList, stages, pipe);
 
 		// mod settings CB, pushed in on_draw*()
+		//if (a_shared.cb_inject_values.inCockpit) 
 		vrem_cb_prepare(st, pipe, it->second);
 
 		// for texture injection, pushed in on_draw*()
+		//if (a_shared.cb_inject_values.inCockpit) v
 		vrem_tex_prepare(st, pipe, it->second);
 
 #if _DEBUG_CRASH 

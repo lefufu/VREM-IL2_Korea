@@ -24,6 +24,7 @@
     <ClCompile Include="addon_init_cleanup.cpp" />
     <ClCompile Include="dump_descriptors.cpp" />
     <ClCompile Include="DX12_constant_buffer.cpp" />
+    <ClCompile Include="DX12_texture.cpp" />
     <ClCompile Include="on_create_pipeline_layout.cpp" />
     <ClCompile Include="DX11_constant_buffer.cpp" />
     <ClCompile Include="hunting.cpp" />
@@ -55,7 +56,6 @@
     <ClCompile Include="on_push_descriptors.cpp" />
     <ClCompile Include="save_pipelines.cpp" />
     <ClCompile Include="setup_filtered_pipelines.cpp" />
-    <ClCompile Include="DX12_texture.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="addon_functions.h" />

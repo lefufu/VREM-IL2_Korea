@@ -145,10 +145,11 @@ bool read_constant_buffer(command_list* cmd_list, const descriptor_table_update&
 
 	dest_buffer_desc.type = resource_type::buffer;
 	dest_buffer_desc.buffer.size = src_buffer_desc.buffer.size;
-	dest_buffer_desc.buffer.stride = src_buffer_desc.buffer.stride;
+	dest_buffer_desc.buffer.structured = src_buffer_desc.buffer.structured;
+
 	//this should not be changed !
 	dest_buffer_desc.usage = resource_usage::copy_dest;
-	dest_buffer_desc.heap = memory_heap::gpu_to_cpu;
+	dest_buffer_desc.heap = memory_heap::readback;
 
 	// create the new resource
 	dev->create_resource(dest_buffer_desc, nullptr, resource_usage::constant_buffer, &dest_buffer, nullptr);

@@ -65,7 +65,7 @@ extern "C" {
 #endif
 
 	//*******************************************************************************
-	VREM_EXPORT void vrem_on_bind_descriptor_tables(command_list* cmd_list, shader_stage stages, pipeline_layout layout, uint32_t first, uint32_t count, const descriptor_table* tables) {
+	VREM_EXPORT void vrem_on_bind_descriptor_tables(command_list* cmd_list, shader_stage stages, pipeline_layout layout, uint32_t first, uint32_t count, const descriptor_table* tables, uint32_t dynamic_offset_count, const uint32_t* dynamic_offsets) {
 
 #if _DEBUG_LOGS
 		//too verbose
@@ -75,7 +75,9 @@ extern "C" {
 		// ignore compute binds : you only target graphics
         if ((stages & reshade::api::shader_stage::all_graphics) == 0) return;
 
-        auto& st = cmd_list->get_private_data<CmdData>();
+        CmdData* const data = cmd_list->get_private_data<CmdData>();
+        if (data == nullptr) return;
+        auto& st = *data;
 
 		// layout changed, reset all tables
         if (st.layout.handle != layout.handle) {
@@ -108,7 +110,7 @@ extern "C" {
 
 #if _DEBUG_LOGS
         //too verbose
-		log_update_descriptor_tables(device, count, updates);
+		// log_update_descriptor_tables(device, count, updates);
 #endif
 		
         auto& vp = g_shared_state->VREM_pipelines;

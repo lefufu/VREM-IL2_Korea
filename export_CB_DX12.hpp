@@ -142,7 +142,7 @@ private:
         if (size > MAX_CB_SIZE) size = MAX_CB_SIZE;
 
         // CPU visible buffer (upload heap = usual DX12 case) : direct read, no GPU copy, no barrier
-        if (desc.heap == memory_heap::cpu_to_gpu || desc.heap == memory_heap::cpu_only) {
+        if (desc.heap == memory_heap::upload || desc.heap == memory_heap::scratch) {
             void* data = nullptr;
             if (!dev->map_buffer_region(cb.buffer, cb.offset, size, map_access::read_only, &data) || !data) {
                 log_error_map_staging();
@@ -155,7 +155,10 @@ private:
 
         // GPU only buffer : copy into a readback buffer, written to file later by flush()
         resource staging = {};
-        const resource_desc sd(size, memory_heap::gpu_to_cpu, resource_usage::copy_dest);
+        const resource_desc sd(size, memory_heap::readback, resource_usage::copy_dest);
+
+ 
+
         if (!dev->create_resource(sd, nullptr, resource_usage::copy_dest, &staging)) {
             log_error_create_ressource();
             return false;

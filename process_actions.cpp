@@ -137,7 +137,8 @@ bool process_action_bind(CmdData &cmddata, FilteredPipelineData pipe_data, comma
 
 		
 		//**************************************************
-		if ((shader.action & action_track_RT) && a_shared.sky)
+		// if ((shader.action & action_track_RT) && a_shared.sky)
+		if ((shader.action & action_track_RT))
 		{
 			//engage render target tracking
 			//if (shader.feature == Feature::GlobalpreVS)
@@ -146,6 +147,10 @@ bool process_action_bind(CmdData &cmddata, FilteredPipelineData pipe_data, comma
 				//crash si les 2 linges ci-dessous ne sont pas commentées !!!
 				cmddata.track_RT = true;
 				cmddata.last_RTV_saved.copied = false;
+				/*
+				a_shared.trackRT = true;
+				a_shared.last_RTV_saved.copied = false;
+				*/
 
 #ifdef _DEBUG
 				log_track_for_RT("render target tracking engaged");
@@ -163,6 +168,11 @@ bool process_action_bind(CmdData &cmddata, FilteredPipelineData pipe_data, comma
 				//crash si les 2 linges ci-dessous ne sont pas commentées !!!
 				cmddata.track_RT = false;
 				cmddata.authorizeRT_in_next_draw = true;
+
+				/*
+				a_shared.trackRT = false;
+				a_shared.last_RTV_saved.copied = true;
+				*/
 
 #ifdef _DEBUG
 				log_track_for_RT("render target request engaged");
@@ -191,7 +201,9 @@ bool process_action_bind(CmdData &cmddata, FilteredPipelineData pipe_data, comma
 
 bool process_actions_draw(command_list* commandList)
 {
-	CmdData& state = commandList->get_private_data<CmdData>();
+	CmdData* const data = commandList->get_private_data<CmdData>();
+	if (data == nullptr) return false;
+	auto& state = *data;
 
 	//display draw by default
 	bool skip_draw = false;
@@ -200,8 +212,12 @@ bool process_actions_draw(command_list* commandList)
 	vrem_cb_push(commandList, shader_stage::all_graphics);
 
 	//push textures if needed
-	vrem_copy_at_draw(commandList);
-	vrem_tex_push(commandList);
+	if (a_shared.sky)
+	{
+		//DISABLED
+		vrem_copy_at_draw(commandList);
+		vrem_tex_push(commandList);
+	}
 
 	//**************************************************
 	if (state.authorizeRT_in_next_draw)
@@ -211,6 +227,8 @@ bool process_actions_draw(command_list* commandList)
 			state.track_RT = false;
 			state.authorizeRT_in_next_draw = false;
 			state.injectRT_in_next_bindRT = true;
+
+			//a_shared.trackRT = false;
 
 #ifdef _DEBUG
 			log_effect_requested(state);

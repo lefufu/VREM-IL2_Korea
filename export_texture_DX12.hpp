@@ -48,17 +48,20 @@
 #include <sstream>
 #include <iomanip>
 #include <Windows.h>
+#include <atomic>
+#include <mutex>
+#include <vector>
 
 #include <thread>
 #include <chrono>
 
 #include "config.hpp"
+#include "loader_addon_shared.h"
 #include "to_string.hpp"
 
 namespace fs = std::filesystem;
 
 extern SharedState* g_shared_state;
-#ifdef _DEBUG
 #ifdef _DEBUG
 class TextureExporter {
 private:
@@ -76,6 +79,10 @@ private:
     std::vector<pending_texture> pending;
     std::mutex pending_mutex;
     uint64_t frame_counter = 0;
+
+    // render target export : index of the RT in the current frame, and limit (one staging buffer per RT)
+    std::atomic<uint32_t> rt_seq{ 0 };
+    static constexpr uint32_t RT_MAX_PER_FRAME = 200;
 
     uint64_t get_reshade_timestamp() {
         static auto start_time = std::chrono::high_resolution_clock::now();
@@ -95,13 +102,32 @@ private:
         return oss.str();
     }
 
+    // hashes of the vertex and pixel shaders of a pipeline (0 if the pipeline is not in the saved list)
+    static void get_pipeline_hashes(uint64_t pipeline_handle, uint32_t& vs_hash, uint32_t& ps_hash)
+    {
+        vs_hash = 0;
+        ps_hash = 0;
+        if (pipeline_handle == 0) return;
+
+        const auto& list = g_shared_state->VREM_pipelines.saved_pipelines;
+        for (size_t k = 0, n = list.size(); k < n; ++k) {
+            if (list[k].pipeline.handle == pipeline_handle) {
+                vs_hash = list[k].vs_hash;
+                ps_hash = list[k].ps_hash;
+                return;
+            }
+        }
+    }
+
     // record the copy of the texture in a readback buffer. The file is written later by flush()
     bool queue_texture_export(reshade::api::device* dev, reshade::api::command_list* cmd_list,
-        reshade::api::resource texture, const std::string& filepath)
+        reshade::api::resource texture, const std::string& filepath,
+        reshade::api::resource_usage src_state = SRC_STATE,
+        reshade::api::format view_format = reshade::api::format::unknown)
     {
         using namespace reshade::api;
 
-        const resource_desc desc = dev->get_resource_desc(texture);
+        resource_desc desc = dev->get_resource_desc(texture);
 
         if (desc.type != resource_type::texture_2d) {
             reshade::log::message(reshade::log::level::info, "export_texture - skipped : not a 2D texture; ");
@@ -111,6 +137,10 @@ private:
             reshade::log::message(reshade::log::level::info, "export_texture - skipped : MSAA texture; ");
             return false;
         }
+
+        // a typeless resource is decoded according to the format of the view that was bound
+        if (view_format != format::unknown)
+            desc.texture.format = view_format;
 
         uint32_t row_pitch = format_row_pitch(desc.texture.format, desc.texture.width);
         if (dev->get_api() == device_api::d3d12 &&
@@ -132,15 +162,15 @@ private:
 
 
         resource staging = {};
-        const resource_desc buf_desc(uint64_t(row_pitch) * desc.texture.height, memory_heap::gpu_to_cpu, resource_usage::copy_dest);
+        const resource_desc buf_desc(uint64_t(row_pitch) * desc.texture.height, memory_heap::readback, resource_usage::copy_dest);
         if (!dev->create_resource(buf_desc, nullptr, resource_usage::copy_dest, &staging)) {
             log_error_staging("export_texture");
             return false;
         }
 
-        cmd_list->barrier(texture, SRC_STATE, resource_usage::copy_source);
+        cmd_list->barrier(texture, src_state, resource_usage::copy_source);
         cmd_list->copy_texture_to_buffer(texture, 0, nullptr, staging, 0, 0, 0);
-        cmd_list->barrier(texture, resource_usage::copy_source, SRC_STATE);
+        cmd_list->barrier(texture, resource_usage::copy_source, src_state);
 
         std::lock_guard<std::mutex> lock(pending_mutex);
         pending.push_back({ staging, desc, row_pitch, frame_counter, filepath });
@@ -204,6 +234,50 @@ public:
         }
     }
 
+    // called when the set of render targets changes : export of render targets (independent of shaders).
+    // the copy is recorded in the command list, the files are written later by flush()
+    void export_render_targets(reshade::api::command_list* cmd_list,
+        const reshade::api::resource_view* rtvs, uint32_t count, uint64_t pipeline_handle)
+    {
+        using namespace reshade::api;
+
+        device* dev = cmd_list->get_device();
+
+        std::filesystem::path path = g_shared_state->g_vrem_base_path;
+        path /= RESHADE_ADDON_TEXTURE_SAVE_DIR;
+        if (!fs::exists(path)) fs::create_directories(path);
+
+        uint64_t frame;
+        { std::lock_guard<std::mutex> lock(pending_mutex); frame = frame_counter; }
+
+        uint32_t vs_hash, ps_hash;
+        get_pipeline_hashes(pipeline_handle, vs_hash, ps_hash);
+
+        for (uint32_t i = 0; i < count; ++i) {
+            if (rtvs[i].handle == 0) continue;
+
+            const resource res = dev->get_resource_from_view(rtvs[i]);
+            if (res.handle == 0) continue;
+
+            const resource_desc rd = dev->get_resource_desc(res);
+            if (rd.type != resource_type::texture_2d) continue;
+
+            const uint32_t seq = rt_seq.fetch_add(1);
+            if (seq >= RT_MAX_PER_FRAME) return;
+
+            const resource_view_desc vd = dev->get_resource_view_desc(rtvs[i]);
+
+            std::ostringstream name;
+            name << "RT_f" << frame << "_n" << seq << "_mrt" << i
+                << "_VS_0x" << std::hex << std::setfill('0') << std::setw(8) << vs_hash
+                << "_PS_0x" << std::setw(8) << ps_hash << std::dec
+                << RESHADE_ADDON_TEXTURE_SAVE_FORMAT;
+
+            queue_texture_export(dev, cmd_list, res, (path / name.str()).string(),
+                resource_usage::render_target, vd.format);
+        }
+    }
+
     // called at each present : write the files of the exports recorded in a previous frame
     void flush(reshade::api::device* dev, reshade::api::command_queue* queue)
     {
@@ -217,6 +291,7 @@ public:
                 else ++it;
             }
             ++frame_counter;
+            rt_seq = 0;
         }
         if (ready.empty()) return;
 
@@ -249,6 +324,5 @@ public:
         pending.clear();
     }
 };
-#endif
 #endif
 

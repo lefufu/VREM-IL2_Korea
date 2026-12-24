@@ -96,7 +96,7 @@ extern bool save_render_target(command_list* cmd_list, uint32_t fisrthash);
 extern uint64_t copy_texture_from_desc(command_list* cmd_list, shader_stage stages, pipeline_layout layout, uint32_t param_index, const descriptor_table_update& update, uint32_t dec_number, std::string textName, bool setMSAA);
 extern void inject_texture(command_list* commandList, uint32_t stot, uint64_t text_handle, std::string text_name);
 extern void intialize_counters();
-extern void save_all_technique_status();
+//extern void save_all_technique_status();
 extern void pure_technique_vector();
 extern void read_textures(reshade::api::device* device);
 extern void delete_loaded_textures(reshade::api::device* device);
@@ -126,6 +126,7 @@ extern void dump_bound_descriptors(reshade::api::command_list* cmd);
 extern void flush_pending_exports(reshade::api::effect_runtime* runtime);
 extern void release_pending_exports(reshade::api::device* dev);
 extern void track_root_descriptors(reshade::api::command_list* cmd, reshade::api::pipeline_layout layout,uint32_t param_index, const reshade::api::descriptor_table_update& update);
+extern void export_render_targets(command_list* cmd, const resource_view* rtvs, uint32_t count, uint64_t pipeline_handle);
 #endif
 
 

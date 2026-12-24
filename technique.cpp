@@ -57,7 +57,7 @@ static bool technique_status;
 
 extern SharedState* g_shared_state;
 
-CDataFile technique_iniFile;
+//CDataFile technique_iniFile;
 
 //*******************************************************************************************************
 /// <summary>
@@ -154,7 +154,7 @@ void init_preprocess(effect_runtime* runtime)
     }
 }
 
-
+/*
 
 // *******************************************************************************************************
 /// <summary>
@@ -187,6 +187,8 @@ void save_all_technique_status()
 
     technique_iniFile.Save();
 }
+
+
 // *******************************************************************************************************
 /// <summary>
 /// read the technique status in the .ini file
@@ -196,15 +198,13 @@ bool read_technique_status_from_file(std::string name)
  
     bool status = false;
 
-    /*if (name == VR_ONLY_EFFECT)
-        // do not use this effect for VR
-        status = false;
-    else*/
         status = technique_iniFile.GetBool(name, "technique");
 
     return status;
 
 }
+
+*/
 
 // *******************************************************************************************************
 /// <summary>
@@ -234,7 +234,7 @@ void enumerateTechniques(effect_runtime* runtime)
         //shared_data.texture_needed = false;
 
         // load the technique file, as status of technique are not relevant
-        technique_iniFile.Load(technique_iniFileName);
+        // technique_iniFile.Load(technique_iniFileName);
 
 
         // Pass the logging function as the callback
@@ -284,7 +284,7 @@ void enumerateTechniques(effect_runtime* runtime)
                     }
 
                     // add the technique in the vector
-                    bool VRtechnique_status = read_technique_status_from_file(name);
+                    // bool VRtechnique_status = read_technique_status_from_file(name);
                     //for support of QV in other mod...
 					int QV_target = 0;
 
@@ -293,7 +293,8 @@ void enumerateTechniques(effect_runtime* runtime)
                     if (name.starts_with(TECH_PRE))
                         is_VREM = true;
 
-                    g_shared_state->technique_vector.push_back({ technique, name, eff_name, VRtechnique_status, technique_status, tech_uniforms, QV_target, is_VREM });
+                    g_shared_state->technique_vector.push_back({ technique, name, eff_name, technique_status, tech_uniforms, QV_target, is_VREM });
+                    //g_shared_state->technique_vector.push_back({ technique, name, eff_name, VRtechnique_status, technique_status, tech_uniforms, QV_target, is_VREM });
                     //g_shared_state->technique_vector.push_back({ technique, name, eff_name , VRtechnique_status, technique_status, QV_target });
 #if _DEBUG_LOGS
                     //log 
@@ -324,10 +325,13 @@ void render_technique(short int display_to_use, command_list* cmd_list) {
 
     
 
-    auto& st = cmd_list->get_private_data<CmdData>();
-    //if (last_RTV_saved.copied && !a_shared.cb_inject_values.mapMode  && ((a_shared.wait_for_technique > FRAME_BEFORE_TECHNIQUE && a_shared.cb_inject_values.max_display > 0) || a_shared.cb_inject_values.max_display == 0))
-     // if (st.last_RTV_saved.copied && a_shared.cb_inject_values.inCockpit)
+    CmdData* const data = cmd_list->get_private_data<CmdData>();
+    if (data == nullptr) return;
+    auto& st = *data;
+
+   
     if (st.last_RTV_saved.copied)
+    //if (a_shared.last_RTV_saved.copied || st.last_RTV_saved.copied)
     {
         
         // update preprocessor variables for technique rendering
@@ -345,6 +349,13 @@ void render_technique(short int display_to_use, command_list* cmd_list) {
             if (a_shared.texture_needed)
             {
             
+                if (g_shared_state->debug_log && flag_capture)
+                {
+                    std::stringstream s;
+                    s << "addon - **************** render technique, a_shared.texture_needed= " << a_shared.texture_needed << "; ";
+                    reshade::log::message(reshade::log::level::info, s.str().c_str());
+                }
+
                 vrem_tex_bind_technique(cmd_list);
            
     #if _DEBUG_LOGS
@@ -363,6 +374,9 @@ void render_technique(short int display_to_use, command_list* cmd_list) {
                     //if(render_tech)
 					if (g_shared_state->technique_vector[i].reshade_technique_status)
                     {
+						//DISABLED
+                        /*
+                        
                         //update uniform to define VREM technique rendering
                         effect_uniform_variable unif_tech_display = {};
                         
@@ -392,13 +406,24 @@ void render_technique(short int display_to_use, command_list* cmd_list) {
                             }
                     
                         }
+                        */
 
                         if (a_shared.cb_inject_values.max_display == 2 && a_shared.count_display == 1)
+						//if (1 == 1) //DISABLED
                         {
 							// 2 display : 1st eye of VR mode => each tehcnique to be rendered twice, once for each eye
-                            g_shared_state->runtime->set_uniform_value_float(unif_tech_display, 1.0);
-                            g_shared_state->runtime->render_technique(g_shared_state->technique_vector[i].technique, cmd_list, st.last_RTV_saved.RV, st.last_RTV_saved.RV);
+							//DISABLED
+                            //g_shared_state->runtime->set_uniform_value_float(unif_tech_display, 1.0);
+                             g_shared_state->runtime->render_technique(g_shared_state->technique_vector[i].technique, cmd_list, st.last_RTV_saved.RV, st.last_RTV_saved.RV);
+                            //g_shared_state->runtime->render_technique(g_shared_state->technique_vector[i].technique, cmd_list, a_shared.last_RTV_saved.RV, a_shared.last_RTV_saved.RV);
                             render_effect = false;
+
+                            if (g_shared_state->debug_log && flag_capture)
+                            {
+                                std::stringstream s;
+                                s << "addon - **************** render technique;" ;
+                                reshade::log::message(reshade::log::level::info, s.str().c_str());
+                            }
 
                         }
                         else {                        
@@ -409,6 +434,7 @@ void render_technique(short int display_to_use, command_list* cmd_list) {
 
 #if _DEBUG_LOGS
                         log_effect(g_shared_state->technique_vector[i], cmd_list, st.last_RTV_saved.RV);
+                        //log_effect(g_shared_state->technique_vector[i], cmd_list, a_shared.last_RTV_saved.RV);
 #endif
                     }
                 }
@@ -418,6 +444,8 @@ void render_technique(short int display_to_use, command_list* cmd_list) {
                     //1D display : all techniques rendered with render_effects
 
                    //set uniform UNIF_TECH_DISPLAY to have VREM technique rendering only in cockpit view
+                   //DISABLED
+                    /*
                     for (int i = 0; i < g_shared_state->technique_vector.size(); ++i)
                     {
                         if (g_shared_state->technique_vector[i].reshade_technique_status)
@@ -431,9 +459,18 @@ void render_technique(short int display_to_use, command_list* cmd_list) {
                             }
                         }
                     }
-
+                    */
                     g_shared_state->runtime->render_effects(cmd_list, st.last_RTV_saved.RV, st.last_RTV_saved.RV);
+                    //g_shared_state->runtime->render_effects(cmd_list, a_shared.last_RTV_saved.RV, a_shared.last_RTV_saved.RV);
 
+                    if (g_shared_state->debug_log && flag_capture)
+                    {
+                        std::stringstream s;
+                        s << "addon - **************** render effect;";
+                        reshade::log::message(reshade::log::level::info, s.str().c_str());
+                    }
+                    //DISABLED
+                    /*
 					//reset uniform UNIF_TECH_DISPLAY
                     for (int i = 0; i < g_shared_state->technique_vector.size(); ++i)
                     {
@@ -448,6 +485,7 @@ void render_technique(short int display_to_use, command_list* cmd_list) {
                             }
 					    }
                     }
+                    */
                 }
 
             }

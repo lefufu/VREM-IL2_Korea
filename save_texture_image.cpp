@@ -517,6 +517,15 @@ static uint8_t f16_to_unorm8(uint16_t bits)
 	return static_cast<uint8_t>(std::clamp(value, 0.0f, 1.0f) * 255.0f + 0.5f);
 }
 
+// Float to [0, 255] (values are clamped to [0, 1], NaN and Inf give 0)
+static uint8_t f32_to_unorm8(float value)
+{
+	if (!std::isfinite(value))
+		return 0;
+	return static_cast<uint8_t>(std::clamp(value, 0.0f, 1.0f) * 255.0f + 0.5f);
+}
+
+
 // ************************************************************************************************************
 bool save_texture_image(const resource_desc &desc, const subresource_data &data, const std::string& filepath)
 {
@@ -1087,6 +1096,37 @@ bool save_texture_image(const resource_desc &desc, const subresource_data &data,
 					}
 					break;
 
+		case format::r16_float:
+		case format::r16g16_float:
+		case format::r32_float:
+		case format::r32g32_float:
+		case format::r32g32b32a32_float:
+		{
+			const bool is32 = desc.texture.format == format::r32_float || desc.texture.format == format::r32g32_float
+				|| desc.texture.format == format::r32g32b32a32_float;
+			const uint32_t channels =
+				(desc.texture.format == format::r16_float || desc.texture.format == format::r32_float) ? 1 :
+				(desc.texture.format == format::r16g16_float || desc.texture.format == format::r32g32_float) ? 2 : 4;
+			const uint32_t texel_size = channels * (is32 ? 4 : 2);
+
+			for (size_t y = 0; y < desc.texture.height; ++y, data_p += data.row_pitch)
+			{
+				for (size_t x = 0; x < desc.texture.width; ++x)
+				{
+					const uint8_t* const src = data_p + x * texel_size;
+					uint8_t* const dst = rgba_pixel_data.data() + (y * desc.texture.width + x) * 4;
+
+					dst[0] = dst[1] = dst[2] = 0;
+					dst[3] = 255;
+					for (uint32_t c = 0; c < channels; ++c)
+					{
+						if (is32) { float f; std::memcpy(&f, src + c * 4, 4); dst[c] = f32_to_unorm8(f); }
+						else { uint16_t h; std::memcpy(&h, src + c * 2, 2); dst[c] = f16_to_unorm8(h); }
+					}
+				}
+			}
+			break;
+		}
 		default:
 		// Unsupported format
 		log_error_unsuported_format(desc, filepath);

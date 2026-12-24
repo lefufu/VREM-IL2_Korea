@@ -71,7 +71,41 @@ extern "C" {
 		}
 
 #endif
-		auto& st = cmd_list->get_private_data<CmdData>();
+		CmdData* const data = cmd_list->get_private_data<CmdData>();
+		if (data == nullptr) return;
+		auto& st = *data;
+
+#ifdef _DEBUG
+		// ************************************************************************************************
+		// export of all render targets when the option is active (independent of shader actions).
+		// The set of render targets bound before is exported when it changes, if it has been drawn,
+		// so the content is the result of the pass.
+		if (g_shared_state->save_rt_flag && flag_capture)
+		{
+			const uint32_t n = (rtvs != nullptr) ? (count < CmdData::RT_EXPORT_MAX ? count : CmdData::RT_EXPORT_MAX) : 0;
+
+			bool same = (n == st.rt_cur_count);
+			for (uint32_t i = 0; same && i < n; ++i)
+				same = (rtvs[i].handle == st.rt_cur[i].handle);
+
+			if (!same)
+			{
+				if (st.rt_drawn && st.rt_cur_count > 0)
+					export_render_targets(cmd_list, st.rt_cur, st.rt_cur_count, st.rt_last_pipeline);
+
+				st.rt_drawn = false;
+				st.rt_last_pipeline = 0;
+				st.rt_cur_count = n;
+				for (uint32_t i = 0; i < n; ++i) st.rt_cur[i] = rtvs[i];
+			}
+		}
+		else
+		{
+			st.rt_cur_count = 0;
+			st.rt_drawn = false;
+			st.rt_last_pipeline = 0;
+		}
+#endif
 		
 		// ************************************************************************************************
 		// copy render target if tracking	
@@ -83,9 +117,10 @@ extern "C" {
 
 
 		if (st.track_RT)
+		//if (a_shared.trackRT)
 		{
 			//hanlde cases with rendere target null
-			if (rtvs[0].handle != 0)
+			if (count > 0 && rtvs != nullptr && rtvs[0].handle != 0)
 				//if (rtvs[0].handle != 0 && dsv != 0)
 			{
 				saved_RenderTargetView RTView;
@@ -107,8 +142,16 @@ extern "C" {
 					st.last_RTV_saved.RV = rtvs[0];
 					st.last_RTV_saved.width = src_resource_desc.texture.width;
 					st.last_RTV_saved.height = src_resource_desc.texture.height;
+
+					/*
+					a_shared.last_RTV_saved.copied = true;
+					a_shared.last_RTV_saved.RV = rtvs[0];
+					a_shared.last_RTV_saved.width = src_resource_desc.texture.width;
+					a_shared.last_RTV_saved.height = src_resource_desc.texture.height;
+
 					a_shared.cb_inject_values.renderTX = src_resource_desc.texture.width;
 					a_shared.cb_inject_values.renderTY = src_resource_desc.texture.height;
+					*/
 
 #if _DEBUG_LOGS  			
 					log_renderTarget_depth(count, rtvs, dsv, cmd_list, current_RTV_handle);
